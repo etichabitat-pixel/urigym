@@ -1,5 +1,5 @@
 const DB_NAME = 'urigym';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -22,6 +22,13 @@ function openDb() {
       }
       if (!db.objectStoreNames.contains('exerciseWeights')) {
         db.createObjectStore('exerciseWeights', { keyPath: 'exerciseId' });
+      }
+      // One row per logged set. id = `${date}|${exerciseId}|${setIndex}` so
+      // editing a set overwrites it instead of duplicating it.
+      if (!db.objectStoreNames.contains('setLog')) {
+        const store = db.createObjectStore('setLog', { keyPath: 'id' });
+        store.createIndex('exerciseId', 'exerciseId');
+        store.createIndex('date', 'date');
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -62,4 +69,14 @@ export async function getAll(storeName) {
 export async function getAllByDateRange(storeName, startIso, endIso) {
   const all = await getAll(storeName);
   return all.filter((row) => row.date >= startIso && row.date <= endIso);
+}
+
+export async function getAllByIndex(storeName, indexName, value) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const req = tx.objectStore(storeName).index(indexName).getAll(value);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 }

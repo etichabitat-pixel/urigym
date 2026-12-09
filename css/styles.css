@@ -263,3 +263,65 @@ body.start-active #screen {
   body.start-active .start-tile { padding: 32px 16px; }
   body.start-active .start-tile span { font-size: 17px; }
 }
+
+/* Per-set logging (Fase B · força) */
+.set-logger { margin-bottom: 14px; }
+.set-suggestion {
+  border-left: 4px solid var(--color-primary);
+  background: var(--color-surface-2);
+  border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
+  font-size: 14px; line-height: 1.4;
+}
+.set-previous { font-size: 13px; color: var(--color-text-muted); margin: 0 0 8px; }
+.set-head, .set-row {
+  display: grid; grid-template-columns: 18px minmax(66px, 1.5fr) minmax(44px, 1fr) 64px 40px;
+  gap: 6px; align-items: center;
+}
+.set-head { font-size: 11px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+.set-row { padding: 4px 0; }
+.set-row input, .set-row select {
+  width: 100%; min-width: 0; padding: 9px 4px; font-size: 16px; text-align: center;
+  background: var(--color-surface-2); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: 8px;
+}
+.set-num { font-weight: 700; color: var(--color-text-muted); text-align: center; }
+.set-save {
+  height: 40px; width: 40px; justify-content: center; padding: 0;
+  border-radius: 8px; border: 1px solid var(--color-border);
+  background: var(--color-surface-2); color: var(--color-text-muted); font-size: 18px;
+}
+.set-row.saved .set-save { background: var(--color-primary); color: #111111; border-color: var(--color-primary); }
+.set-row.saved input, .set-row.saved select { border-color: var(--color-primary); }
+.set-help { font-size: 12px; color: var(--color-text-muted); margin: 8px 0 0; }
+
+/* Rest timer */
+.rest-timer {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(70px + env(safe-area-inset-bottom));
+  width: calc(100% - 32px); max-width: 488px;
+  display: none; align-items: center; gap: 10px;
+  background: #161310; border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md); padding: 10px 12px; z-index: 20;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+}
+.rest-timer.visible { display: flex; }
+.rest-timer.done { background: var(--color-primary); color: #111111; }
+.rest-timer-label { font-size: 13px; font-weight: 600; flex: 1; }
+.rest-timer-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rest-timer button { padding: 6px 10px; width: auto; margin: 0; }
+@media (min-width: 900px) {
+  .rest-timer { bottom: 24px; left: calc(50% + 120px); }
+}
+
+/* Machine-busy alternative + plate calculator */
+.alt-box { margin-bottom: 12px; }
+.alt-box.on { border-left: 4px solid var(--color-accent); padding-left: 10px; }
+.alt-box button { width: 100%; justify-content: center; }
+.plate-calc { margin-top: 10px; font-size: 14px; }
+.plate-calc summary { cursor: pointer; color: var(--color-primary); font-weight: 600; }
+.plate-calc select {
+  margin-top: 8px; width: 100%; padding: 9px; font-size: 16px;
+  background: var(--color-surface-2); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: 8px;
+}
+.plate-calc p { margin: 8px 0 0; }

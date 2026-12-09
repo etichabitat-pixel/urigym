@@ -21,6 +21,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Esquat a pes corporal', notes: "Mateix moviment sense pes; si et costa l'equilibri, aguanta't a un marc de porta." },
     homeFull: { name: 'Esquat búlgar (peu del darrere elevat)', notes: 'Peu del darrere sobre una cadira; augmenta molt la intensitat sense necessitar pes.' },
+    gymAlt: { name: 'Premsa de cames', notes: "Peus a l'amplada de malucs al mig de la plataforma; baixa fins a 90° sense aixecar el maluc del seient." },
   },
   {
     id: 'benchPress',
@@ -44,6 +45,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Flexions de genolls', notes: "Mans a l'amplada de les espatlles, cos recte des dels genolls al cap." },
     homeFull: { name: 'Flexions completes (peus elevats si són fàcils)', notes: 'Eleva els peus en una cadira per augmentar la dificultat.' },
+    gymAlt: { name: 'Pressió amb peses en banc pla', notes: "Mateix moviment amb una pesa a cada mà; baixa-les fins a l'altura del pit." },
   },
   {
     id: 'seatedCableRow',
@@ -67,6 +69,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Remada amb banda a una porta', notes: "Lliga una banda elàstica a un punt fix i imita el mateix moviment de tirar." },
     homeFull: { name: 'Remada amb banda elàstica (peus a la banda)', notes: 'Amb una banda de resistència pots replicar tot el rang de moviment.' },
+    gymAlt: { name: 'Rem «seal row» amb peses', notes: 'Estirat de panxa en un banc inclinat, tira les peses cap als malucs apretant les escàpules.' },
   },
   {
     id: 'dbOverheadPress',
@@ -90,6 +93,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: "Pressió amb ampolles d'aigua o motxilla", notes: 'Ampolles grans o una motxilla amb pes funcionen igual que unes peses.' },
     homeFull: { name: 'Pressió pike (flexions en piqué)', notes: 'Malucs amunt, cap entre les mans, flexiona i estén els braços.' },
+    gymAlt: { name: "Pressió d'espatlles a màquina", notes: "Ajusta el seient perquè les nanses quedin a l'altura de les espatlles." },
   },
   {
     id: 'hipThrust',
@@ -113,6 +117,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Pont de malucs a terra', notes: "Igual que l'impuls de malucs però amb l'esquena a terra en comptes d'un banc." },
     homeFull: { name: 'Pont de malucs a una cama', notes: 'Fer-ho amb una sola cama estesa augmenta molt la dificultat sense pes.' },
+    gymAlt: { name: 'Impuls de malucs a la multipower', notes: 'Mateix moviment, amb la barra guiada; posa un coixí a la barra.' },
   },
   {
     id: 'plank',
@@ -159,6 +164,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Bàscula de maluc a una cama (sense pes)', notes: 'Practica el patró de moviment sense càrrega, una cama enlaire per equilibri.' },
     homeFull: { name: 'Pes mort romanès amb motxilla/garrafes', notes: 'El mateix patró amb qualsevol pes casolà.' },
+    gymAlt: { name: 'Pes mort romanès', notes: "Amb barra o peses davant de les cuixes; genolls lleugerament flexionats, baixa portant el maluc enrere amb l'esquena recta." },
   },
   {
     id: 'latPulldownOrAssistedPullup',
@@ -182,6 +188,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Remada invertida sota una taula resistent', notes: "Estirat sota una taula ferma, agafa'n la vora i estira't cap amunt." },
     homeFull: {
+    gymAlt: { name: 'Rem alt a la politja', notes: 'Agafada oberta; porta la barra cap al pit inclinant-te una mica enrere.' },
       name: 'Progressió cap a la dominada (mètode NachoGST, 3 fases)',
       notes: '1) Remo horitzontal + activació escapular en suspensió, 6-8 reps amb tècnica neta. 2) Dominades amb peus a terra, progressant de cames doblegades a esteses i finalment elevades a un banc. 3) Dominades assistides amb banda elàstica, reduint l\'assistència a mesura que guanyes força. Font: nachogst.com.',
     },
@@ -208,6 +215,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Flexions amb peus elevats', notes: "Peus sobre un esglaó per traslladar més èmfasi a la part superior del pit." },
     homeFull: { name: 'Flexions declinades (peus ben elevats)', notes: 'Com més amunt els peus, més s\'assembla a un press inclinat invertit.' },
+    gymAlt: { name: 'Pressió inclinada a la multipower', notes: 'Banc a 30°; baixa la barra fins a la part alta del pit.' },
   },
   {
     id: 'reverseLunge',
@@ -231,6 +239,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Gambada enrere sense pes', notes: "Exactament el mateix moviment, sense peses. Si et costa l'equilibri, aguanta't amb una mà al respatller d'una cadira." },
     homeFull: { name: 'Gambades búlgares (peu del darrere elevat)', notes: 'Peu del darrere sobre una cadira; augmenta molt la dificultat sense pes.' },
+    gymAlt: { name: 'Esquat búlgar amb peses', notes: 'Peu del darrere sobre el banc; baixa recte fins que el genoll del darrere gairebé toqui terra.' },
   },
   {
     id: 'lateralRaise',
@@ -254,6 +263,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Elevacions amb ampolles d\'aigua', notes: 'Ampolles d\'aigua o llibres fan la mateixa funció que unes peses lleugeres.' },
     homeFull: { name: 'Elevacions amb banda elàstica', notes: 'Trepitja el centre d\'una banda elàstica i eleva els braços contra la resistència.' },
+    gymAlt: { name: 'Elevacions laterals a la politja', notes: "Politja baixa, una mà; eleva el braç de costat fins a l'altura de l'espatlla." },
   },
   {
     id: 'facePull',
@@ -277,6 +287,7 @@ export const EXERCISES = [
     ],
     homeShort: { name: "Tirada a la cara amb banda a una porta", notes: "Lliga una banda elàstica al pom d'una porta a l'alçada de la cara." },
     homeFull: { name: 'Tirada a la cara amb banda elàstica (igual)', notes: 'Es fa igual a casa que al gimnàs, només cal una banda elàstica.' },
+    gymAlt: { name: 'Ocells amb peses en banc inclinat', notes: 'De panxa al banc, obre els braços cap als costats amb els colzes una mica flexionats.' },
   },
   {
     id: 'deadBug',

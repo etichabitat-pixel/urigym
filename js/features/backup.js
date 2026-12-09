@@ -2,7 +2,7 @@ import { getAll, put, get } from '../db.js';
 import { DEFAULT_PROFILE } from '../data/profile.js';
 import { icon } from '../data/icons.js';
 
-const STORES = ['profile', 'program', 'sessionLog', 'weightLog', 'exerciseWeights'];
+const STORES = ['profile', 'program', 'sessionLog', 'weightLog', 'exerciseWeights', 'setLog'];
 
 const LOG_OPTIONS = [
   { value: 'gym|gym', label: 'Gimnàs' },

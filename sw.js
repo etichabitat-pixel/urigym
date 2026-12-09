@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urigym-shell-v2';
+const CACHE_NAME = 'urigym-shell-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,6 +16,8 @@ const APP_SHELL = [
   './js/data/mealPlan.js',
   './js/data/foods.js',
   './js/data/poses.js',
+  './js/data/progression.js',
+  './js/data/intensity.js',
   './js/features/today.js',
   './js/features/start.js',
   './js/features/exerciseVisual.js',
@@ -24,6 +26,8 @@ const APP_SHELL = [
   './js/features/exerciseLibrary.js',
   './js/features/progress.js',
   './js/features/backup.js',
+  './js/features/setLogger.js',
+  './js/features/restTimer.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

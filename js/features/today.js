@@ -11,6 +11,9 @@ import { FOOD_GROUPS } from '../data/foods.js';
 import { presetExerciseSearch } from './exerciseLibrary.js';
 import { presetFoodGroup } from './diet.js';
 import { calculateTargets, DEFAULT_PROFILE } from '../data/profile.js';
+import { setLoggerHtml, attachSetLoggerListeners } from './setLogger.js';
+import { startRestTimer } from './restTimer.js';
+import { INTENSITY_TECHNIQUES } from '../data/intensity.js';
 
 // `category` is chosen manually and independent from what the fixed weekly
 // schedule says today "should" be — that schedule only picks the initial
@@ -25,6 +28,9 @@ const state = {
   expandedWarmup: null,
   expandedCooldown: null,
   checked: new Set(),
+  // Exercises switched to their "machine busy" alternative this session.
+  altOn: new Set(),
+  techniquesOpen: false,
 };
 let dashboardSearchTerm = '';
 
@@ -113,8 +119,9 @@ function categorySelector() {
 async function exerciseRow(item, phase, variant) {
   const ex = getExerciseById(item.exerciseId);
   const sets = getSetsForPhase(item.baseSets, phase);
+  const useAlt = variant === 'gym' && ex.gymAlt && state.altOn.has(ex.id);
   const display = variant === 'casaCurt' ? ex.homeShort : variant === 'casaComplet' ? ex.homeFull : null;
-  const label = display ? `${ex.name} → ${display.name}` : ex.name;
+  const label = display ? `${ex.name} → ${display.name}` : useAlt ? `${ex.gymAlt.name} <span class="badge">alternativa</span>` : ex.name;
   const checked = state.checked.has(ex.id);
   const expanded = state.expandedId === ex.id;
   return `
@@ -125,21 +132,29 @@ async function exerciseRow(item, phase, variant) {
           ${renderExerciseThumb(ex, 44, variant !== 'gym')}
           <div><strong>${label}</strong> — ${sets}×${item.reps}</div>
         </div>
-        ${expanded ? await renderExerciseDetail(ex, display) : ''}
+        ${expanded ? await renderExerciseDetail(ex, display, sets, item.reps, variant, useAlt) : ''}
       </div>
     </div>
   `;
 }
 
-async function renderExerciseDetail(ex, homeInfo) {
-  const savedWeight = await get('exerciseWeights', ex.id);
+function altToggleHtml(ex, useAlt) {
+  if (!ex.gymAlt) return '';
+  return `
+    <div class="alt-box${useAlt ? ' on' : ''}">
+      ${useAlt ? `<p style="margin:0 0 8px;"><strong>${ex.gymAlt.name}:</strong> ${ex.gymAlt.notes}</p>` : ''}
+      <button type="button" class="secondary" data-alt-toggle="${ex.id}">${useAlt ? `↩ Tornar a ${ex.name}` : 'Màquina ocupada? Canvia a l\'alternativa'}</button>
+    </div>
+  `;
+}
+
+async function renderExerciseDetail(ex, homeInfo, sets, reps, variant, useAlt) {
+  const logId = useAlt ? `${ex.id}__alt` : ex.id;
   return `
     <div class="card" style="margin-top:8px">
+      ${variant === 'gym' ? altToggleHtml(ex, useAlt) : ''}
+      ${await setLoggerHtml(logId, sets, reps)}
       ${renderExerciseVisual(ex)}
-      <div class="weight-field">
-        <label for="weight-${ex.id}">Pes que faig servir:</label>
-        <input type="number" step="0.5" id="weight-${ex.id}" data-weight-id="${ex.id}" value="${savedWeight ? savedWeight.weight : ''}" placeholder="kg">
-      </div>
       ${homeInfo ? `
         <p style="display:flex; align-items:center; gap:6px;">${icon('casa', 16)}<strong>${homeInfo.name}:</strong> ${homeInfo.notes}</p>
         <p><strong>Punts clau (adapta-ho amb el que tinguis a mà):</strong></p>
@@ -216,8 +231,34 @@ async function strengthSessionHtml(letter, status, alreadyDone, variant, extraTo
       <h3>Exercicis</h3>
       ${rows.join('')}
     </div>
+    ${variant === 'gym' ? techniquesSection() : ''}
     ${cooldownSection()}
     <button class="primary" id="mark-done" ${alreadyDone ? 'disabled' : ''}>${icon('check')}${alreadyDone ? 'Sessió feta' : 'Marcar sessió com a feta'}</button>
+  `;
+}
+
+function techniquesSection() {
+  const open = state.techniquesOpen;
+  return `
+    <div class="card">
+      <div data-toggle-techniques style="cursor:pointer; display:flex; align-items:center; justify-content:space-between;">
+        <h3 style="margin:0;">Tècniques d'intensitat</h3><span>${open ? '▲' : '▼'}</span>
+      </div>
+      ${open ? `
+        <p style="font-size:13px; color:var(--color-text-muted);">Fes-les servir només quan el coach les indiqui a l'exercici, normalment a l'última sèrie.</p>
+        ${INTENSITY_TECHNIQUES.map((t) => `
+          <div class="checkbox-row" style="align-items:flex-start;">
+            <div style="flex:1;">
+              <p style="margin:0;"><strong>${t.name}:</strong> ${t.how}</p>
+              <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                <a class="video-link-secondary" href="${t.videoUrl}" target="_blank" rel="noopener">▶ Vídeo</a>
+                ${t.timerSeconds ? `<button type="button" class="secondary" data-technique-timer="${t.timerSeconds}">Compte enrere de ${t.timerSeconds} s</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+    </div>
   `;
 }
 
@@ -487,12 +528,25 @@ function attachTodayListeners(container) {
       else state.checked.delete(el.dataset.exerciseId);
     });
   });
-  container.querySelectorAll('[data-weight-id]').forEach((el) => {
-    el.addEventListener('change', async () => {
-      const weight = parseFloat(el.value);
-      if (!weight || weight <= 0) return;
-      await put('exerciseWeights', { exerciseId: el.dataset.weightId, weight, updatedAt: new Date().toISOString() });
+  attachSetLoggerListeners(container);
+  container.querySelectorAll('[data-alt-toggle]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.altToggle;
+      if (state.altOn.has(id)) state.altOn.delete(id);
+      else state.altOn.add(id);
+      renderTodayScreen(container);
     });
+  });
+  const techToggle = container.querySelector('[data-toggle-techniques]');
+  if (techToggle) {
+    techToggle.addEventListener('click', () => {
+      state.techniquesOpen = !state.techniquesOpen;
+      renderTodayScreen(container);
+    });
+  }
+  container.querySelectorAll('[data-technique-timer]').forEach((btn) => {
+    btn.addEventListener('click', () => startRestTimer(Number(btn.dataset.techniqueTimer)));
   });
   const markBtn = container.querySelector('#mark-done');
   if (markBtn) {

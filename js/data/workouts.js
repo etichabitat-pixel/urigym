@@ -80,9 +80,9 @@ export function getWorkoutUsagesForExercise(exerciseId) {
 
 export const GYM_WARMUP = [
   {
-    phase: 'Pujada de pulsacions',
-    duration: '3-5 min',
-    description: 'Bici estàtica o cinta suau per pujar les pulsacions.',
+    phase: 'Cardio',
+    duration: '10 min',
+    description: 'Bici estàtica, cinta o el·líptica a ritme suau-moderat per pujar les pulsacions.',
     steps: [
       "Comença suau i vés augmentant el ritme a poc a poc",
       "Has d'acabar una mica escalfat i respirant més fort, no esgotat",
@@ -90,8 +90,8 @@ export const GYM_WARMUP = [
     ],
   },
   {
-    phase: 'Activació i mobilitat',
-    duration: '3 min',
+    phase: 'Mobilitat',
+    duration: '5 min',
     description: "Mobilitat dinàmica de malucs i espatlles, esquats amb pes corporal, postura del gat-camell.",
     steps: [
       "Cercles de malucs i d'espatlles, 10 repeticions cada sentit",
