@@ -633,3 +633,9 @@ input.switch:checked::after { transform: translateX(20px); }
 .session-title { font-size: 24px; margin: 22px 2px 12px; }
 .hero-title .icon { width: 24px; height: 24px; margin: 0; color: var(--color-primary); }
 .pill .icon { margin: 0; }
+@media (min-width: 900px) {
+  .tab-btn br { display: none; }
+  .tab-btn { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+  .tab-btn .icon { width: 22px; height: 22px; }
+  #screen { max-width: 820px; margin-left: max(240px, calc(50% - 410px + 120px)); }
+}

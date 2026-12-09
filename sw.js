@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urigym-shell-v10';
+const CACHE_NAME = 'urigym-shell-v11';
 // Exercise photos (wger.de) are kept across versions so they work offline
 // once seen.
 const IMAGE_CACHE = 'urigym-images-v1';
