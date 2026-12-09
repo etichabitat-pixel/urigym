@@ -16,10 +16,28 @@ const RENDERERS = {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.error('SW registration failed', err);
+    // A controller already present means this is an update, not the first
+    // install: tell the user a new version is ready.
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) showUpdateToast();
     });
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => reg.update())
+      .catch((err) => {
+        console.error('SW registration failed', err);
+      });
   }
+}
+
+function showUpdateToast() {
+  if (document.querySelector('.update-toast')) return;
+  const el = document.createElement('div');
+  el.className = 'update-toast';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span>Hi ha una versió nova d'URIGYM.</span><button type="button" class="primary">Actualitza</button>`;
+  el.querySelector('button').addEventListener('click', () => location.reload());
+  document.body.appendChild(el);
 }
 
 async function setActiveTab(tab) {

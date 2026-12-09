@@ -34,13 +34,13 @@ function mealSlot(label, key, options, chosenIndex) {
     <div class="card">
       <h3>${label}</h3>
       ${options.map((opt, i) => `
-        <div class="checkbox-row">
+        <label class="checkbox-row">
           <input type="radio" name="${key}" data-slot="${key}" data-index="${i}" ${i === chosenIndex ? 'checked' : ''}>
           <div>
             <strong>${opt.name}</strong><br>
             <small>${opt.kcal} kcal · ${opt.protein}g prot · ${opt.fat}g greix · ${opt.carbs}g hidrats</small>
           </div>
-        </div>
+        </label>
       `).join('')}
     </div>
   `;

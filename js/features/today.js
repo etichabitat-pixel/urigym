@@ -298,13 +298,13 @@ function casaVariantToggle() {
 function optionCard(o, selected, nameAttr, dataAttr) {
   return `
     <div class="card">
-      <div class="checkbox-row" style="border-bottom:none; padding-bottom:0;">
+      <label class="checkbox-row" style="border-bottom:none; padding-bottom:0;">
         <input type="radio" name="${nameAttr}" data-${dataAttr}="${o.id}" ${selected ? 'checked' : ''}>
         <div style="flex:1">
           <strong>${o.name}</strong><br>
           <span style="color:var(--color-text-muted); font-size:13px;">${o.duration} — ${o.intensity}</span>
         </div>
-      </div>
+      </label>
       ${selected && (o.warmup || o.circuit || o.cooldown) ? `
         ${o.warmup ? `<p style="margin-top:10px;"><strong>Escalfament:</strong> ${o.warmup}</p>` : ''}
         ${o.circuit ? `<ul>${o.circuit.map((c) => `<li>${c.exercise} — ${c.sets}×${c.reps}</li>`).join('')}</ul>` : ''}

@@ -45,6 +45,7 @@ export function startRestTimer(seconds) {
   const el = bar();
   el.querySelector('.rest-timer-label').textContent = 'Descans';
   el.classList.add('visible');
+  document.body.classList.add('timer-on');
   endsAt = Date.now() + seconds * 1000;
   if (intervalId) clearInterval(intervalId);
   intervalId = setInterval(tick, 250);
@@ -56,4 +57,5 @@ export function stopRestTimer() {
   intervalId = null;
   const el = document.getElementById('rest-timer');
   if (el) el.classList.remove('visible', 'done');
+  document.body.classList.remove('timer-on');
 }

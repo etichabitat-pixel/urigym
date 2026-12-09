@@ -9,6 +9,8 @@
   --color-text: #f2ede4;
   --color-text-muted: #a89e8f;
   --color-danger: #c0392b;
+  /* Field borders need ≥3:1 against the card to be seen under gym lighting. */
+  --color-input-border: #6b6155;
   --radius-lg: 18px;
   --radius-md: 12px;
 }
@@ -24,8 +26,9 @@ html, body {
 .app-header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 20;
   display: flex; align-items: center; gap: 8px;
-  padding: 5px 16px;
-  padding-top: calc(5px + env(safe-area-inset-top));
+  padding: 12px 16px;
+  min-height: 44px;
+  padding-top: calc(12px + env(safe-area-inset-top));
   padding-left: calc(16px + env(safe-area-inset-left));
   background: #161310;
   border-bottom: 1px solid var(--color-border);
@@ -35,7 +38,7 @@ html, body {
 .app-header-title { font-weight: 800; font-size: 12px; letter-spacing: 0.8px; color: var(--color-primary); }
 
 #screen {
-  padding: calc(46px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
+  padding: calc(60px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
   min-height: 100vh;
   max-width: 520px;
   margin: 0 auto;
@@ -99,7 +102,9 @@ button.secondary {
   border-bottom: 1px solid var(--color-border);
 }
 .checkbox-row:last-child { border-bottom: none; }
-.checkbox-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--color-accent); flex-shrink: 0; }
+.checkbox-row input[type="checkbox"], .checkbox-row input[type="radio"] { width: 26px; height: 26px; accent-color: var(--color-accent); flex-shrink: 0; margin: 0; }
+/* Option rows are <label>s, so the whole row (not just the circle) selects it. */
+label.checkbox-row { cursor: pointer; min-height: 44px; }
 .checkbox-row.done { opacity: 0.5; }
 .checkbox-row.done strong { text-decoration: line-through; }
 
@@ -123,9 +128,11 @@ button.secondary {
   transition: width 300ms ease;
 }
 
-input[type="text"], input[type="number"], input[type="search"], input[type="file"] {
-  background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-border);
-  border-radius: var(--radius-md); padding: 10px; font-size: 15px;
+/* 16px minimum: smaller text makes iOS zoom the page when a field is tapped. */
+input[type="text"], input[type="number"], input[type="search"], input[type="file"], input[type="date"], select {
+  background: var(--color-surface-2); color: var(--color-text); border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md); padding: 10px; font-size: 16px; min-height: 44px;
+  color-scheme: dark;
 }
 input::placeholder { color: var(--color-text-muted); }
 
@@ -153,7 +160,7 @@ hr { border: none; border-top: 1px solid var(--color-border); margin: 16px 0; }
 }
 
 .video-link-secondary {
-  display: inline-block; margin-top: 8px; font-size: 13px; color: var(--color-text-muted);
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 14px; color: var(--color-text-muted);
   text-decoration: underline;
 }
 
@@ -178,11 +185,11 @@ hr { border: none; border-top: 1px solid var(--color-border); margin: 16px 0; }
 
 .search-bar {
   display: flex; align-items: center; gap: 8px;
-  background: var(--color-surface); border: 1px solid var(--color-border);
+  background: var(--color-surface); border: 1px solid var(--color-input-border);
   border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 12px;
 }
 .search-bar input {
-  flex: 1; background: none; border: none; color: var(--color-text); font-size: 14px; outline: none;
+  flex: 1; background: none; border: none; color: var(--color-text); font-size: 16px; outline: none; min-height: 0;
 }
 .search-bar input::placeholder { color: var(--color-text-muted); }
 
@@ -196,7 +203,7 @@ hr { border: none; border-top: 1px solid var(--color-border); margin: 16px 0; }
    below this breakpoint is untouched, so the mobile layout never changes. */
 @media (min-width: 900px) {
   .tabbar {
-    top: 36px; bottom: 0; right: auto; width: 240px;
+    top: 45px; bottom: 0; right: auto; width: 240px;
     flex-direction: column; justify-content: flex-start; align-items: stretch;
     padding: 32px 0 0; gap: 4px;
     border-top: none; border-right: 1px solid var(--color-border);
@@ -274,7 +281,7 @@ body.start-active #screen {
 }
 .set-previous { font-size: 13px; color: var(--color-text-muted); margin: 0 0 8px; }
 .set-head, .set-row {
-  display: grid; grid-template-columns: 18px minmax(66px, 1.5fr) minmax(44px, 1fr) 64px 40px;
+  display: grid; grid-template-columns: 18px minmax(64px, 1.5fr) minmax(44px, 1fr) 62px 44px;
   gap: 6px; align-items: center;
 }
 .set-head { font-size: 11px; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
@@ -282,11 +289,11 @@ body.start-active #screen {
 .set-row input, .set-row select {
   width: 100%; min-width: 0; padding: 9px 4px; font-size: 16px; text-align: center;
   background: var(--color-surface-2); color: var(--color-text);
-  border: 1px solid var(--color-border); border-radius: 8px;
+  border: 1px solid var(--color-input-border); border-radius: 8px; min-height: 44px;
 }
 .set-num { font-weight: 700; color: var(--color-text-muted); text-align: center; }
 .set-save {
-  height: 40px; width: 40px; justify-content: center; padding: 0;
+  height: 44px; width: 44px; justify-content: center; padding: 0;
   border-radius: 8px; border: 1px solid var(--color-border);
   background: var(--color-surface-2); color: var(--color-text-muted); font-size: 18px;
 }
@@ -308,7 +315,7 @@ body.start-active #screen {
 .rest-timer.done { background: var(--color-primary); color: #111111; }
 .rest-timer-label { font-size: 13px; font-weight: 600; flex: 1; }
 .rest-timer-time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.rest-timer button { padding: 6px 10px; width: auto; margin: 0; }
+.rest-timer button { padding: 6px 12px; width: auto; margin: 0; min-height: 44px; min-width: 44px; justify-content: center; }
 @media (min-width: 900px) {
   .rest-timer { bottom: 24px; left: calc(50% + 120px); }
 }
@@ -318,7 +325,7 @@ body.start-active #screen {
 .alt-box.on { border-left: 4px solid var(--color-accent); padding-left: 10px; }
 .alt-box button { width: 100%; justify-content: center; }
 .plate-calc { margin-top: 10px; font-size: 14px; }
-.plate-calc summary { cursor: pointer; color: var(--color-primary); font-weight: 600; }
+.plate-calc summary { cursor: pointer; color: var(--color-primary); font-weight: 600; padding: 12px 0; }
 .plate-calc select {
   margin-top: 8px; width: 100%; padding: 9px; font-size: 16px;
   background: var(--color-surface-2); color: var(--color-text);
@@ -364,3 +371,25 @@ body.start-active #screen {
 .chart-legend .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-muted); display: inline-block; }
 .chart-legend .bar { width: 16px; height: 3px; background: var(--color-primary); display: inline-block; }
 .chart-legend .dash { width: 16px; border-top: 2px dashed var(--color-accent); display: inline-block; }
+
+/* While the rest timer is up, leave room so it never covers the last button. */
+body.timer-on #screen { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+
+/* Reference photo with a drawn fallback when it can't load (offline). */
+.ref-img .pose-fallback { display: none; }
+.ref-img.img-failed img, .ref-img.img-failed .img-credit { display: none; }
+.ref-img.img-failed .pose-fallback { display: flex; justify-content: center; }
+
+/* "New version" toast */
+.update-toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: calc(56px + env(safe-area-inset-top)); z-index: 30;
+  width: calc(100% - 32px); max-width: 488px;
+  display: flex; align-items: center; gap: 10px;
+  background: #161310; border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md); padding: 10px 12px; font-size: 14px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+}
+.update-toast span { flex: 1; }
+.update-toast button { width: auto; margin: 0; min-height: 44px; padding: 8px 14px; }
+input[type="file"] { width: 100%; max-width: 100%; }

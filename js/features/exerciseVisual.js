@@ -7,10 +7,14 @@ import { icon } from '../data/icons.js';
 export function renderExerciseVisual(ex) {
   if (ex.referenceImage) {
     const img = ex.referenceImage;
+    const [fa, fb] = getPoseFrames(ex.pose);
+    // If the photo can't load (no connection and not cached yet), the drawn
+    // pose takes its place instead of a broken image.
     return `
-      <div class="pose-wrap" style="flex-direction:column;">
-        <img src="${img.url}" alt="${ex.name}" style="max-width:100%; max-height:220px; border-radius:8px;">
-        <p style="font-size:11px; color:var(--color-text-muted); margin:6px 0 0;">
+      <div class="pose-wrap ref-img" style="flex-direction:column;">
+        <img src="${img.url}" alt="${ex.name}" style="max-width:100%; max-height:220px; border-radius:8px;" onerror="this.parentElement.classList.add('img-failed')">
+        <div class="pose-fallback">${renderAnimatedPoseSvg(fa, fb)}</div>
+        <p class="img-credit" style="font-size:11px; color:var(--color-text-muted); margin:6px 0 0;">
           Imatge: ${img.author} · <a href="${img.licenseUrl}" target="_blank" rel="noopener">${img.license}</a> · ${img.source}
         </p>
       </div>
