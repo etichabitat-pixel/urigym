@@ -102,10 +102,10 @@ export const GYM_WARMUP = [
   },
   {
     phase: 'Potenciació',
-    duration: '2 min',
+    duration: '3-5 min',
     description: "1-2 sèries d'aproximació del primer exercici, pujant de pes fins al pes de treball.",
     steps: [
-      "Fes 1-2 sèries del primer exercici de la sessió amb menys pes del habitual",
+      "Fes 1-2 sèries del primer exercici de la sessió amb menys pes de l'habitual",
       "Puja de pes a cada sèrie fins arribar al pes real de la primera sèrie de treball",
       "Serveix per preparar l'articulació i el sistema nerviós, no per fatigar-te",
     ],
@@ -119,7 +119,7 @@ export const COOLDOWN_STRETCH = [
     description: 'Estira la part davantera i posterior de la cuixa.',
     icon: 'cames',
     steps: [
-      "Quàdriceps: dret, agafa't el turmell darrere teu i porta el taló cap al glutis, genolls junts",
+      "Quàdriceps: dret, agafa't el turmell darrere teu i porta el taló cap als glutis, genolls junts",
       "Isquiotibials: assegut o dret amb la cama estesa, inclina't cap endavant des dels malucs sense arrodonir l'esquena",
       "Nota estirament suau, no dolor; no facis rebots",
     ],
@@ -133,6 +133,18 @@ export const COOLDOWN_STRETCH = [
       "Braç a l'alçada de l'espatlla contra una paret o marc de porta, palmell pla",
       "Gira lentament el cos cap al costat contrari fins notar estirament al pit",
       "Repeteix amb l'altre braç",
+    ],
+  },
+  {
+    name: 'Estirament de gluti (figura 4)',
+    duration: '30s per cama',
+    description: 'Per als glutis i el maluc després d\'esquats, gambades i impuls de malucs.',
+    icon: 'cames',
+    steps: [
+      "Estirat d'esquena, genolls flexionats i peus a terra",
+      "Creua el turmell dret sobre el genoll esquerre, fent un 4",
+      "Agafa la cuixa esquerra i porta-la cap al pit fins que notis l'estirament al gluti dret",
+      "Mantén-ho i canvia de cama",
     ],
   },
   {

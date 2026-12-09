@@ -22,8 +22,8 @@ export const OUTDOOR_OPTIONS = [
     intensity: 'Circuit',
     warmup: "Escalfament articular 5 min (rotacions d'espatlla, maluc, turmell).",
     circuit: [
-      { exercise: 'Dominades (o progressió NachoGST — vegeu latPulldownOrAssistedPullup)', sets: 3, reps: '3-8' },
-      { exercise: 'Fondos en paral·leles', sets: 3, reps: '5-10' },
+      { exercise: 'Dominades (o la progressió de l\'exercici «Politja al pit / dominada assistida»)', sets: 3, reps: '3-8' },
+      { exercise: 'Fons a les paral·leles', sets: 3, reps: '5-10' },
       { exercise: 'Elevacions de cames penjat', sets: 3, reps: '8-12' },
       { exercise: "Esquats a una cama / pujades a un banc", sets: 3, reps: '8-10 per cama' },
     ],

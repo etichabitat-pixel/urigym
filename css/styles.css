@@ -393,3 +393,27 @@ body.timer-on #screen { padding-bottom: calc(150px + env(safe-area-inset-bottom)
 .update-toast span { flex: 1; }
 .update-toast button { width: auto; margin: 0; min-height: 44px; padding: 8px 14px; }
 input[type="file"] { width: 100%; max-width: 100%; }
+
+/* Visible way back to the start screen */
+.app-header-home {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px; font-weight: 600; color: var(--color-text-muted);
+}
+.app-header-home .icon, .app-header-home svg { width: 16px; height: 16px; }
+body.start-active .app-header-home { visibility: hidden; }
+.app-header:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* Exercise row header: a real button (keyboard + screen readers) */
+.row-toggle {
+  display: flex; gap: 10px; align-items: center; width: 100%; text-align: left;
+  background: none; border: none; padding: 0; color: inherit; font: inherit; cursor: pointer; min-height: 44px;
+}
+.sets-pill {
+  flex-shrink: 0; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 20px;
+  background: var(--color-surface-2); color: var(--color-text-muted); font-variant-numeric: tabular-nums;
+}
+.sets-pill.complete { background: var(--color-accent); color: #111111; }
+.strength-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.strength-row:first-of-type { border-top: none; }
+.strength-trend { font-size: 13px; font-weight: 600; margin-top: 2px; color: var(--color-text-muted); }
+.badge.record { background: var(--color-primary); color: #111111; }

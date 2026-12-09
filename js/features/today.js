@@ -1,4 +1,4 @@
-import { get, getAll, put } from '../db.js';
+import { get, getAll, put, getAllByIndex } from '../db.js';
 import { getSessionTypeForDate, getGymLetterForDate, getProgramStatus } from '../data/program.js';
 import { WORKOUTS, getSetsForPhase, GYM_WARMUP, COOLDOWN_STRETCH } from '../data/workouts.js';
 import { getExerciseById } from '../data/exercises.js';
@@ -14,6 +14,7 @@ import { calculateTargets, getCurrentProfile } from '../data/profile.js';
 import { setLoggerHtml, attachSetLoggerListeners } from './setLogger.js';
 import { startRestTimer } from './restTimer.js';
 import { INTENSITY_TECHNIQUES } from '../data/intensity.js';
+import { todayIso } from '../utils/date.js';
 
 // `category` is chosen manually and independent from what the fixed weekly
 // schedule says today "should" be — that schedule only picks the initial
@@ -27,17 +28,12 @@ const state = {
   expandedId: null,
   expandedWarmup: null,
   expandedCooldown: null,
-  checked: new Set(),
   // Exercises switched to their "machine busy" alternative this session.
   altOn: new Set(),
   techniquesOpen: false,
 };
 let dashboardSearchTerm = '';
 
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 async function getOrCreateProgramStart() {
   const existing = await get('program', 'main');
@@ -63,10 +59,13 @@ async function markTodayDone(extra) {
     const date = todayIso();
     const existing = (await getAll('sessionLog')).find((r) => r.date === date);
     await put('sessionLog', { ...(existing ? { id: existing.id } : {}), date, completed: true, ...extra });
-    state.checked = new Set();
   } finally {
     marking = false;
   }
+}
+
+export function resetTodayView() {
+  dashboardSearchTerm = '';
 }
 
 export function presetCategory(category) {
@@ -134,16 +133,19 @@ async function exerciseRow(item, phase, variant) {
   const useAlt = variant === 'gym' && ex.gymAlt && state.altOn.has(ex.id);
   const display = variant === 'casaCurt' ? ex.homeShort : variant === 'casaComplet' ? ex.homeFull : null;
   const label = display ? `${ex.name} → ${display.name}` : useAlt ? `${ex.gymAlt.name} <span class="badge">alternativa</span>` : ex.name;
-  const checked = state.checked.has(ex.id);
   const expanded = state.expandedId === ex.id;
+  // Progress comes from the sets actually saved today, not a separate tick.
+  const logId = useAlt ? `${ex.id}__alt` : variant === 'gym' ? ex.id : `${ex.id}__casa`;
+  const savedToday = (await getAllByIndex('setLog', 'exerciseId', logId)).filter((r) => r.date === todayIso()).length;
+  const done = savedToday >= sets;
   return `
-    <div class="checkbox-row${checked ? ' done' : ''}">
-      <input type="checkbox" data-exercise-id="${ex.id}" ${checked ? 'checked' : ''}>
+    <div class="checkbox-row${done ? ' done' : ''}">
       <div style="flex:1">
-        <div data-expand-id="${ex.id}" style="cursor:pointer; display:flex; gap:10px; align-items:center;">
+        <button type="button" class="row-toggle" data-expand-id="${ex.id}" aria-expanded="${expanded}">
           ${renderExerciseThumb(ex, 44, variant !== 'gym')}
-          <div><strong>${label}</strong> — ${sets}×${item.reps}</div>
-        </div>
+          <span style="flex:1;"><strong>${label}</strong> — ${sets}×${item.reps}</span>
+          <span class="sets-pill${done ? ' complete' : ''}" aria-label="${savedToday} de ${sets} sèries desades">${done ? '✓' : `${savedToday}/${sets}`}</span>
+        </button>
         ${expanded ? await renderExerciseDetail(ex, display, sets, item.reps, variant, useAlt) : ''}
       </div>
     </div>
@@ -164,9 +166,12 @@ async function renderExerciseDetail(ex, homeInfo, sets, reps, variant, useAlt) {
   // Separate histories so loads don't mix: machine-busy alternative and home
   // variants each get their own key (the library's weight only follows the gym one).
   const logId = useAlt ? `${ex.id}__alt` : variant === 'gym' ? ex.id : `${ex.id}__casa`;
+  const otherNote = useAlt || homeInfo
+    ? `<p class="muted-note" style="margin:0 0 8px;">La imatge, els punts clau i el vídeo són de l'exercici original (${ex.name}); el moviment és el mateix patró.</p>` : '';
   return `
     <div class="card" style="margin-top:8px">
       ${variant === 'gym' ? altToggleHtml(ex, useAlt) : ''}
+      ${otherNote}
       ${await setLoggerHtml(logId, sets, reps)}
       ${renderExerciseVisual(ex)}
       ${homeInfo ? `
@@ -280,7 +285,7 @@ function casaEquipmentTip() {
   return `
     <div class="card" style="border-left: 4px solid var(--color-accent); display:flex; gap:10px; align-items:flex-start;">
       ${icon('info', 20)}
-      <p style="margin:0; font-size:13px;"><strong>Consell:</strong> uns peses ajustables (10-25€) i una banda elàstica de resistència (5-10€) et permeten fer gairebé els mateixos exercicis que al gimnàs, sense dependre només de cadires, motxilles o garrafes. Cada exercici de casa (marcat amb ${icon('casa', 12)}) porta la seva alternativa amb el que ja tinguis a mà.</p>
+      <p style="margin:0; font-size:13px;"><strong>Consell:</strong> unes peses ajustables (10-25€) i una banda elàstica de resistència (5-10€) et permeten fer gairebé els mateixos exercicis que al gimnàs, sense dependre només de cadires, motxilles o garrafes. Cada exercici de casa (marcat amb ${icon('casa', 12)}) porta la seva alternativa amb el que ja tinguis a mà.</p>
     </div>
   `;
 }
@@ -388,7 +393,6 @@ async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
     outdoor: 'Aire lliure',
     recovery: 'Recuperació',
   };
-  const disabled = isMarkDoneDisabled(currentState, alreadyDone);
   return `
     <div class="card">
       <h3>Avui</h3>
@@ -398,27 +402,9 @@ async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
       <p style="color:var(--color-text-muted); font-size:13px; display:flex; align-items:center; gap:6px;">
         ${icon('flame', 16)}${targets.targetKcal} kcal · ${targets.proteinG}g proteïna
       </p>
-      <button class="primary" id="dashboard-mark-done" ${disabled ? 'disabled' : ''} style="display:flex; align-items:center; justify-content:center; gap:6px; margin-top:10px;">
-        ${icon('check')}${alreadyDone ? 'Sessió feta' : 'Marcar sessió com a feta'}
-      </button>
-    </div>
-  `;
-}
-
-function quickNavTilesHtml() {
-  const items = [
-    { tab: 'diet', label: 'Dieta', iconName: 'diet' },
-    { tab: 'exercises', label: 'Exercicis', iconName: 'exercises' },
-    { tab: 'progress', label: 'Progrés', iconName: 'progress' },
-  ];
-  return `
-    <div class="quick-nav-grid">
-      ${items.map((i) => `
-        <button class="quick-nav-tile" data-goto-tab="${i.tab}">
-          ${icon(i.iconName, 22)}
-          <span>${i.label}</span>
-        </button>
-      `).join('')}
+      <p style="margin:10px 0 0; display:flex; align-items:center; gap:6px; font-weight:600; color:${alreadyDone ? 'var(--color-accent)' : 'var(--color-text-muted)'};">
+        ${alreadyDone ? `${icon('check', 18)}Sessió feta avui` : 'Quan acabis, marca-la com a feta al final de la sessió.'}
+      </p>
     </div>
   `;
 }
@@ -452,7 +438,7 @@ export async function renderTodayScreen(container) {
   }
 
   const summaryCard = await todaySummaryCardHtml(state, letter, alreadyDone);
-  container.innerHTML = `${searchBarHtml(dashboardSearchTerm)}${searchResultsHtml(dashboardSearchTerm)}${summaryCard}${quickNavTilesHtml()}${banner}${categorySelector()}${body}`;
+  container.innerHTML = `${banner}${searchBarHtml(dashboardSearchTerm)}${searchResultsHtml(dashboardSearchTerm)}${summaryCard}${categorySelector()}${body}`;
   attachTodayListeners(container);
 }
 
@@ -486,18 +472,6 @@ function attachTodayListeners(container) {
       }
     });
   });
-  container.querySelectorAll('[data-goto-tab]').forEach((el) => {
-    el.addEventListener('click', () => {
-      document.querySelector(`.tab-btn[data-tab="${el.dataset.gotoTab}"]`).click();
-    });
-  });
-  const dashboardMarkBtn = container.querySelector('#dashboard-mark-done');
-  if (dashboardMarkBtn) {
-    dashboardMarkBtn.addEventListener('click', async () => {
-      await markTodayDone(getMarkDonePayload(state));
-      renderTodayScreen(container);
-    });
-  }
   container.querySelectorAll('[data-casa-variant]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.casaVariant = btn.dataset.casaVariant;
@@ -534,12 +508,6 @@ function attachTodayListeners(container) {
       const idx = Number(el.dataset.expandCooldown);
       state.expandedCooldown = state.expandedCooldown === idx ? null : idx;
       renderTodayScreen(container);
-    });
-  });
-  container.querySelectorAll('[data-exercise-id]').forEach((el) => {
-    el.addEventListener('change', () => {
-      if (el.checked) state.checked.add(el.dataset.exerciseId);
-      else state.checked.delete(el.dataset.exerciseId);
     });
   });
   attachSetLoggerListeners(container);

@@ -3,17 +3,31 @@ import { getProgramStatus, getExpectedSessionsForWeek, WEEKDAY_SCHEDULE } from '
 import { icon } from '../data/icons.js';
 import { calculateTargets, getCurrentProfile, saveWeighIn, ACTIVITY_OPTIONS, PHASE_OPTIONS, phaseById } from '../data/profile.js';
 import { dailyWeights, weightSummary, weighInDue, bmi, daysBetween } from '../data/weightStats.js';
+import { OUTDOOR_OPTIONS } from '../data/outdoor.js';
+import { exerciseProgress, weeklyVolume } from '../data/strengthStats.js';
+import { getExerciseById } from '../data/exercises.js';
+import { getWorkoutUsagesForExercise } from '../data/workouts.js';
+import { parseRepRange } from '../data/progression.js';
+import { RECOVERY_OPTIONS } from '../data/recovery.js';
+import { isoDate } from '../utils/date.js';
 
-// 'summary' | 'weight' | 'sheet'
+// What can be logged for a past day, built from the activity data so new
+// options appear here automatically.
+const LOG_OPTIONS = [
+  { value: 'gym|gym', label: 'Gimnàs' },
+  { value: 'gym|casaCurt', label: 'Casa (curt)' },
+  { value: 'gym|casaComplet', label: 'Casa (complet)' },
+  ...OUTDOOR_OPTIONS.map((o) => ({ value: `outdoor|${o.id}`, label: `Aire lliure — ${o.name}` })),
+  ...RECOVERY_OPTIONS.map((o) => ({ value: `recovery|${o.id}`, label: `Recuperació — ${o.name}` })),
+];
+
+// 'summary' | 'weight' | 'strength' | 'sheet'
 let view = 'summary';
 
 export function presetProgressView(v) {
   view = v;
 }
 
-function isoDate(d = new Date()) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function startOfWeekDate(date) {
   const day = date.getDay();
@@ -147,6 +161,18 @@ async function summaryView() {
       <h3 style="margin-top:16px;">Fase ${status.phase} — setmana ${status.week} de 12</h3>
       ${progressBar(status.week, 12)}
     </div>
+    <div class="card">
+      <h3>Registrar un dia</h3>
+      <p class="muted-note" style="margin-top:0;">Apunta un entrenament d'un dia que vas oblidar marcar (o corregeix-lo).</p>
+      <div class="sheet-form">
+        <label>Data<input type="date" id="log-date" value="${isoDate()}" max="${isoDate()}"></label>
+        <label>Què vas fer
+          <select id="log-type">${LOG_OPTIONS.map((o) => `<option value="${o.value}">${o.label}</option>`).join('')}</select>
+        </label>
+      </div>
+      <button class="secondary" id="save-log-btn" style="margin-top:10px; width:100%; justify-content:center;">${icon('check', 16)}Marcar com a fet aquell dia</button>
+      <p id="log-status" class="muted-note" aria-live="polite"></p>
+    </div>
   `;
 }
 
@@ -228,6 +254,74 @@ function countSchedule(type) {
   return Object.values(WEEKDAY_SCHEDULE).filter((t) => t === type).length;
 }
 
+function logIdLabel(logId) {
+  const [id, kind] = logId.split('__');
+  const ex = getExerciseById(id);
+  if (!ex) return id;
+  if (kind === 'alt') return `${ex.gymAlt?.name ?? ex.name} <span class="badge">alternativa</span>`;
+  if (kind === 'casa') return `${ex.name} <span class="badge">casa</span>`;
+  return ex.name;
+}
+
+function miniTrend(values) {
+  if (values.length < 2) return '';
+  const W = 90, H = 28;
+  const min = Math.min(...values), max = Math.max(...values), range = max - min || 1;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * (W - 4) + 2).toFixed(1)},${(H - 2 - ((v - min) / range) * (H - 4)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${pts}" fill="none" style="stroke:var(--color-primary); stroke-width:2"/></svg>`;
+}
+
+// Unit of the "reps" field for an exercise: reps, seconds (plank) or metres.
+function repUnit(logId) {
+  const usage = getWorkoutUsagesForExercise(logId.split('__')[0])[0];
+  const unit = usage ? parseRepRange(usage.reps)?.unit : 'reps';
+  return unit === 's' ? 'seg' : unit === 'm' ? 'm' : 'reps';
+}
+
+function setText(best, bodyweight, maxReps, unit = 'reps') {
+  if (bodyweight) return `${maxReps} ${unit}`;
+  return `${fmt(best.weight, best.weight % 1 ? 1 : 0)} kg × ${best.reps}`;
+}
+
+async function strengthView() {
+  const rows = await getAll('setLog');
+  const today = isoDate();
+  const list = exerciseProgress(rows, today);
+  if (list.length === 0) {
+    return `<div class="card"><p style="margin:0;">Encara no hi ha sèries apuntades. Quan les desis amb ✓ a <strong>Avui → Gimnàs</strong>, aquí veuràs com millores a cada exercici.</p></div>`;
+  }
+  const vol = weeklyVolume(rows, today);
+  const volDelta = vol.lastWeek ? Math.round(((vol.thisWeek - vol.lastWeek) / vol.lastWeek) * 100) : null;
+  const stagnant = list.filter((x) => x.stagnant);
+  return `
+    <div class="stat-grid">
+      <div class="card"><div class="stat-number">${new Intl.NumberFormat('ca-ES').format(vol.thisWeek)}</div><div class="stat-label">kg mobilitzats aquesta setmana (${vol.daysThisWeek} ${vol.daysThisWeek === 1 ? 'dia' : 'dies'})</div></div>
+      <div class="card"><div class="stat-number">${new Intl.NumberFormat('ca-ES').format(vol.lastWeek)}</div><div class="stat-label">la setmana passada${volDelta !== null && vol.daysThisWeek ? ` (${volDelta >= 0 ? '+' : '−'}${Math.abs(volDelta)} %)` : ''}</div></div>
+    </div>
+    ${stagnant.length ? `<div class="card note-card warn">Fa un mes que no avances a: <strong>${stagnant.map((x) => logIdLabel(x.logId).replace(/<[^>]+>/g, '')).join(', ')}</strong>. Aquesta setmana cal pujar repeticions o kg.</div>` : ''}
+    <div class="card">
+      <h3>Per exercici</h3>
+      ${list.map((x) => {
+        const metric = (s) => (x.bodyweight ? s.maxReps : s.best.e1rm);
+        const ru = repUnit(x.logId);
+        const unit = x.bodyweight ? ru : 'kg';
+        const trendTxt = x.trend === null ? 'Primera sessió'
+          : `${x.trend > 0 ? '▲' : x.trend < 0 ? '▼' : '='} ${x.trend > 0 ? '+' : x.trend < 0 ? '−' : ''}${fmt(Math.abs(x.trend), x.bodyweight ? 0 : 1)} ${unit} des del ${shortDate(x.trendSince)}`;
+        return `
+          <div class="strength-row">
+            <div style="flex:1; min-width:0;">
+              <strong>${logIdLabel(x.logId)}</strong>${x.isRecordToday ? ' <span class="badge record">Rècord!</span>' : ''}
+              <div class="muted-note" style="margin-top:2px;">Última (${shortDate(x.last.date)}): ${setText(x.last.best, x.bodyweight, x.last.maxReps, ru)} · Millor: ${setText(x.record.best, x.bodyweight, x.record.maxReps, ru)}</div>
+              <div class="strength-trend ${x.trend > 0 ? 'delta-down' : x.trend < 0 ? 'delta-up' : ''}">${trendTxt}</div>
+            </div>
+            ${miniTrend(x.sessions.map(metric))}
+          </div>`;
+      }).join('')}
+      <p class="muted-note">La tendència compara la força estimada (el pes que podries aixecar una vegada, calculat amb els kg i les repeticions de la millor sèrie). En exercicis sense pes compara les repeticions.</p>
+    </div>
+  `;
+}
+
 async function sheetView() {
   const p = await getCurrentProfile();
   const t = calculateTargets(p);
@@ -241,7 +335,7 @@ async function sheetView() {
 
   return `
     <div class="card">
-      <h3>Les teves dades</h3>
+      <h3>La meva fitxa</h3>
       <div class="sheet-form">
         <label>Edat<input type="number" inputmode="numeric" id="sheet-age" value="${p.age}" min="14" max="99"></label>
         <label>Alçada (cm)<input type="number" inputmode="numeric" id="sheet-height" value="${p.heightCm}" min="120" max="230"></label>
@@ -289,9 +383,13 @@ export async function renderProgressScreen(container) {
   const tabs = [
     { id: 'summary', label: 'Resum' },
     { id: 'weight', label: 'Pes' },
-    { id: 'sheet', label: 'La meva fitxa' },
+    { id: 'strength', label: 'Força' },
+    { id: 'sheet', label: 'Fitxa' },
   ];
-  const body = view === 'weight' ? await weightView() : view === 'sheet' ? await sheetView() : await summaryView();
+  const body = view === 'weight' ? await weightView()
+    : view === 'strength' ? await strengthView()
+    : view === 'sheet' ? await sheetView()
+    : await summaryView();
   container.innerHTML = `
     <h2>Progrés</h2>
     <div class="segmented">
@@ -305,6 +403,17 @@ export async function renderProgressScreen(container) {
       view = btn.dataset.progressView;
       renderProgressScreen(container);
     });
+  });
+
+  container.querySelector('#save-log-btn')?.addEventListener('click', async () => {
+    const date = container.querySelector('#log-date').value;
+    const [type, variant] = container.querySelector('#log-type').value.split('|');
+    if (!date) return;
+    // One row per day: correct that day's row instead of adding another.
+    const existing = (await getAll('sessionLog')).find((r) => r.date === date);
+    await put('sessionLog', { ...(existing ? { id: existing.id } : {}), date, type, variant, completed: true });
+    await renderProgressScreen(container);
+    container.querySelector('#log-status').textContent = `Registrat el ${shortDate(date)}.`;
   });
 
   container.querySelector('#add-weight')?.addEventListener('click', async () => {

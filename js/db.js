@@ -1,9 +1,28 @@
 const DB_NAME = 'urigym';
 const DB_VERSION = 3;
 
+// One shared connection for the whole app (opening one per operation made
+// dozens of connections per keystroke). Reset if the browser closes it.
+let dbPromise = null;
+
 function openDb() {
+  if (!dbPromise) {
+    dbPromise = openDbOnce().catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
+  }
+  return dbPromise;
+}
+
+function openDbOnce() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    // Another tab still has the old version open: ask to close it instead of
+    // waiting forever.
+    request.onblocked = () => {
+      alert("URIGYM s'està actualitzant. Tanca les altres pestanyes o finestres d'URIGYM i torna a obrir-la.");
+    };
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('profile')) {
@@ -31,7 +50,18 @@ function openDb() {
         store.createIndex('date', 'date');
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      // A newer version opened elsewhere: let it upgrade, reconnect next time.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }

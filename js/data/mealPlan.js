@@ -11,15 +11,15 @@ export const BREAKFAST_OPTIONS = [
 
 export const MAIN_OPTIONS = [
   { name: 'Llenties guisades amb verdures i arròs', kcal: 650, protein: 32, fat: 14, carbs: 95, ingredients: ['llenties', 'ceba', 'pastanaga', 'tomàquet', 'arròs', "oli d'oliva"] },
-  { name: 'Sardines a la planxa amb amanida i patata bullida', kcal: 620, protein: 40, fat: 26, carbs: 40, ingredients: ['sardines', 'enciam', 'tomàquet', 'patata', "oli d'oliva"] },
+  { name: 'Sardines a la planxa amb amanida i patata bullida', kcal: 550, protein: 40, fat: 26, carbs: 40, ingredients: ['sardines', 'enciam', 'tomàquet', 'patata', "oli d'oliva"] },
   { name: 'Pollastre a la planxa amb arròs i verdures saltades', kcal: 700, protein: 50, fat: 16, carbs: 75, ingredients: ['pit de pollastre', 'arròs', 'pebrot', 'carbassó', "oli d'oliva"] },
   { name: 'Cigrons amb espinacs i ou dur', kcal: 630, protein: 30, fat: 22, carbs: 68, ingredients: ['cigrons', 'espinacs', 'ou', 'all', "oli d'oliva"] },
-  { name: 'Verat al forn amb patata i amanida', kcal: 610, protein: 38, fat: 26, carbs: 38, ingredients: ['verat', 'patata', 'enciam', 'tomàquet', "oli d'oliva"] },
+  { name: 'Verat al forn amb patata i amanida', kcal: 540, protein: 38, fat: 26, carbs: 38, ingredients: ['verat', 'patata', 'enciam', 'tomàquet', "oli d'oliva"] },
   { name: 'Mongetes seques amb botifarra a la planxa i escalivada', kcal: 680, protein: 34, fat: 28, carbs: 60, ingredients: ['mongetes seques', 'botifarra', 'albergínia', 'pebrot', 'ceba'] },
-  { name: 'Amanida de tonyina, cigrons, ou i verdures', kcal: 600, protein: 40, fat: 22, carbs: 42, ingredients: ['tonyina', 'cigrons', 'ou', 'enciam', 'tomàquet', "oli d'oliva"] },
+  { name: 'Amanida de tonyina, cigrons, ou i verdures', kcal: 530, protein: 40, fat: 22, carbs: 42, ingredients: ['tonyina', 'cigrons', 'ou', 'enciam', 'tomàquet', "oli d'oliva"] },
   { name: 'Arròs a la cassola amb conill i verdures', kcal: 660, protein: 34, fat: 18, carbs: 78, ingredients: ['conill', 'arròs', 'pebrot', 'tomàquet', "oli d'oliva"] },
-  { name: 'Seitó marinat amb amanida i pa de pagès', kcal: 580, protein: 32, fat: 20, carbs: 48, ingredients: ['seitó', 'enciam', 'tomàquet', 'pa de pagès', "oli d'oliva"] },
-  { name: 'Mongetes amb llom i verdures de temporada', kcal: 640, protein: 32, fat: 20, carbs: 62, ingredients: ['mongetes', 'llom', 'bledes', 'pastanaga', "oli d'oliva"] },
+  { name: 'Seitó marinat amb amanida i pa de pagès', kcal: 500, protein: 32, fat: 20, carbs: 48, ingredients: ['seitó', 'enciam', 'tomàquet', 'pa de pagès', "oli d'oliva"] },
+  { name: 'Mongetes amb llom i verdures de temporada', kcal: 560, protein: 32, fat: 20, carbs: 62, ingredients: ['mongetes', 'llom', 'bledes', 'pastanaga', "oli d'oliva"] },
 ];
 
 export const SNACK_OPTIONS = [

@@ -13,6 +13,11 @@ function matchesSearch(ex) {
   return haystack.includes(searchTerm.toLowerCase());
 }
 
+export function resetExerciseView() {
+  searchTerm = '';
+  expandedId = null;
+}
+
 export function presetExerciseSearch(id, name) {
   searchTerm = name;
   expandedId = id;

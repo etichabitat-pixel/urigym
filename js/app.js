@@ -1,6 +1,6 @@
-import { renderTodayScreen } from './features/today.js';
-import { renderDietScreen } from './features/diet.js';
-import { renderExerciseLibraryScreen } from './features/exerciseLibrary.js';
+import { renderTodayScreen, resetTodayView } from './features/today.js';
+import { renderDietScreen, resetDietView } from './features/diet.js';
+import { renderExerciseLibraryScreen, resetExerciseView } from './features/exerciseLibrary.js';
 import { renderProgressScreen } from './features/progress.js';
 import { renderStartScreen } from './features/start.js';
 import { showBackupPanel } from './features/backup.js';
@@ -40,26 +40,53 @@ function showUpdateToast() {
   document.body.appendChild(el);
 }
 
-async function setActiveTab(tab) {
+// Tapping a tab in the bar starts that section clean (no leftover search or
+// sub-view); jumps from inside the app (start tiles, search results) keep
+// what they preset.
+const RESETS = { today: resetTodayView, diet: resetDietView, exercises: resetExerciseView };
+
+let currentTab = null;
+
+// Each navigation renders into a fresh element. A slow render that finishes
+// after you've already moved on writes into a detached element and never
+// paints over the screen you are on.
+function freshView() {
+  const screen = document.getElementById('screen');
+  const view = document.createElement('div');
+  screen.replaceChildren(view);
+  return view;
+}
+
+async function setActiveTab(tab, { push = true } = {}) {
   document.body.classList.remove('start-active');
   document.getElementById('tabbar').style.display = 'flex';
   document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
+    const on = btn.dataset.tab === tab;
+    btn.classList.toggle('active', on);
+    if (on) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
-  const screen = document.getElementById('screen');
-  await RENDERERS[tab](screen);
+  if (push && currentTab !== tab) history.pushState({ tab }, '');
+  currentTab = tab;
+  window.scrollTo(0, 0);
+  await RENDERERS[tab](freshView());
 }
 
 // The header logo always brings you back here — the app opens on this
 // picker instead of jumping straight into Gimnàs, so choosing a section is
 // always an explicit step. It has no sidebar, so it gets its own layout
 // (see `.start-active` in styles.css) instead of the tab-content one.
-async function showStartScreen() {
-  document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => btn.classList.remove('active'));
+async function showStartScreen({ push = true } = {}) {
+  document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
+    btn.classList.remove('active');
+    btn.removeAttribute('aria-current');
+  });
   document.getElementById('tabbar').style.display = 'none';
   document.body.classList.add('start-active');
-  const screen = document.getElementById('screen');
-  await renderStartScreen(screen);
+  if (push && currentTab !== null) history.pushState({ tab: null }, '');
+  currentTab = null;
+  window.scrollTo(0, 0);
+  await renderStartScreen(freshView());
 }
 
 async function init() {
@@ -69,11 +96,29 @@ async function init() {
   });
   await seedProfileIfMissing();
   document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+    btn.addEventListener('click', (e) => {
+      if (e.isTrusted) RESETS[btn.dataset.tab]?.();
+      setActiveTab(btn.dataset.tab);
+    });
   });
   document.getElementById('settings-btn').addEventListener('click', showBackupPanel);
-  document.querySelector('.app-header').addEventListener('click', showStartScreen);
-  await showStartScreen();
+  const header = document.querySelector('.app-header');
+  header.addEventListener('click', () => showStartScreen());
+  header.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showStartScreen(); }
+  });
+  // Phone back button / gesture moves between screens instead of closing the app.
+  window.addEventListener('popstate', (e) => {
+    const tab = e.state?.tab ?? null;
+    if (tab) setActiveTab(tab, { push: false });
+    else showStartScreen({ push: false });
+  });
+  // Data changed elsewhere (e.g. a backup imported from Config): repaint.
+  window.addEventListener('urigym:data-changed', () => {
+    if (currentTab) setActiveTab(currentTab, { push: false });
+  });
+  history.replaceState({ tab: null }, '');
+  await showStartScreen({ push: false });
 }
 
 init();

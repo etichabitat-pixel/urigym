@@ -11,6 +11,10 @@ const state = {
   expandedGroup: null,
 };
 
+export function resetDietView() {
+  if (state.view === 'shopping') state.view = 'examples';
+}
+
 export function presetFoodGroup(groupId) {
   state.view = 'foods';
   state.expandedGroup = groupId;

@@ -3,6 +3,7 @@
 import { getAllByIndex, put } from '../db.js';
 import { parseRepRange, suggestNextLoad, groupByDate, isStagnant, fmtKg, platesPerSide } from '../data/progression.js';
 import { startRestTimer } from './restTimer.js';
+import { todayIso } from '../utils/date.js';
 
 const RPE_OPTIONS = [6, 7, 8, 9, 10];
 
@@ -15,10 +16,6 @@ function draftKey(date, logId, setIndex) {
   return `${date}|${logId}|${setIndex}`;
 }
 
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 function shortDate(iso) {
   const [, m, d] = iso.split('-');
@@ -146,6 +143,16 @@ export function attachSetLoggerListeners(container) {
       }
       drafts.delete(draftKey(date, exerciseId, setIndex));
       row.classList.add('saved');
+      // Keep the "n/total" pill on the exercise row in step.
+      const pill = logger.closest('.checkbox-row')?.querySelector('.sets-pill');
+      if (pill) {
+        const total = logger.querySelectorAll('[data-set-row]').length;
+        const savedCount = logger.querySelectorAll('[data-set-row].saved').length;
+        const complete = savedCount >= total;
+        pill.textContent = complete ? '✓' : `${savedCount}/${total}`;
+        pill.classList.toggle('complete', complete);
+        pill.setAttribute('aria-label', `${savedCount} de ${total} sèries desades`);
+      }
       // Carry the load to the next empty set so only reps need typing.
       const next = logger.querySelector(`[data-set-row="${setIndex + 1}"]`);
       if (next && !next.classList.contains('saved') && Number.isFinite(weight)) {

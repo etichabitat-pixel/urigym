@@ -1,5 +1,6 @@
 import { icon } from '../data/icons.js';
 import { presetCategory } from './today.js';
+import { presetProgressView } from './progress.js';
 
 const CHOICES = [
   { label: 'Gimnàs', iconName: 'gym', tab: 'today', category: 'gym' },
@@ -7,7 +8,9 @@ const CHOICES = [
   { label: 'Aire lliure', iconName: 'outdoor', tab: 'today', category: 'outdoor' },
   { label: 'Recuperació', iconName: 'recovery', tab: 'today', category: 'recovery' },
   { label: 'Dieta', iconName: 'diet', tab: 'diet', category: null },
+  { label: 'Exercicis', iconName: 'exercises', tab: 'exercises', category: null },
   { label: 'Progrés', iconName: 'progress', tab: 'progress', category: null },
+  { label: 'La meva fitxa', iconName: 'target', tab: 'progress', category: null, progressView: 'sheet' },
 ];
 
 export async function renderStartScreen(container) {
@@ -17,7 +20,7 @@ export async function renderStartScreen(container) {
       <h2 style="margin-bottom:18px;">Què vols fer avui?</h2>
       <div class="start-grid">
         ${CHOICES.map((c) => `
-          <button class="start-tile" data-start-tab="${c.tab}" ${c.category ? `data-start-category="${c.category}"` : ''}>
+          <button class="start-tile" data-start-tab="${c.tab}" ${c.category ? `data-start-category="${c.category}"` : ''} ${c.progressView ? `data-start-progress="${c.progressView}"` : ''}>
             ${icon(c.iconName, 30)}
             <span>${c.label}</span>
           </button>
@@ -28,6 +31,7 @@ export async function renderStartScreen(container) {
   container.querySelectorAll('[data-start-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.dataset.startCategory) presetCategory(btn.dataset.startCategory);
+      if (btn.dataset.startTab === 'progress') presetProgressView(btn.dataset.startProgress || 'summary');
       document.querySelector(`.tab-btn[data-tab="${btn.dataset.startTab}"]`).click();
     });
   });
