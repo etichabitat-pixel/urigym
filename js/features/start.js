@@ -3,7 +3,9 @@ import { presetCategory } from './today.js';
 import { presetProgressView } from './progress.js';
 import { get } from '../db.js';
 import { todayIso } from '../utils/date.js';
-import { getSessionTypeForDate, getGymLetterForDate } from '../data/program.js';
+import { getSessionTypeForDate, getGymLetterForDate, getProgramStatus } from '../data/program.js';
+import { isDeloadWeek } from '../data/coach.js';
+import { sessionPreview } from './workoutPlayer.js';
 import { getCurrentProfile } from '../data/profile.js';
 import { resolveDay, BASE_PLAN } from '../data/coachPlan.js';
 import { seasonOf, SEASON_LABEL } from '../data/recipes.js';
@@ -50,6 +52,16 @@ async function todayInfo() {
     const start = new Date(main.startDate + 'T00:00:00');
     const type = getSessionTypeForDate(now, start);
     session = { ...SESSION_TEXT[type], letter: type === 'gym' ? getGymLetterForDate(now, start) : null };
+    if (session.letter) {
+      const status = getProgramStatus(now, start);
+      const deload = isDeloadWeek(status);
+      const items = await sessionPreview({ letter: session.letter, variant: 'gym', status, deload });
+      const ups = items.filter((it) => it.rx.action === 'increase').map((it) => it.name);
+      session.coach = deload ? 'Setmana suau: menys pes, més recuperació.'
+        : items.every((it) => it.rx.action === 'new') ? 'Avui busquem el teu pes a cada exercici.'
+          : ups.length ? `Coach: puges pes a ${ups.slice(0, 2).join(' i ').toLowerCase()}${ups.length > 2 ? ` i ${ups.length - 2} més` : ''}.`
+            : 'Coach: mateix pes, una repetició més per sèrie.';
+    }
   }
   const day = resolveDay(plan?.plan ?? BASE_PLAN, today, log);
   const want = nextSlot();
@@ -77,7 +89,7 @@ export async function renderStartScreen(container) {
       <button type="button" class="hero-card home-card" data-go="today" ${s ? `data-cat="${s.cat}"` : ''}>
         <div class="eyebrow">Entrenament d'avui</div>
         <div class="hero-title">${s ? `${s.title}${s.letter ? ` · Sessió ${s.letter}` : ''}` : 'Comença el programa'}</div>
-        <p class="hero-sub">${s ? s.sub : 'Entra a Gimnàs per posar en marxa les 12 setmanes.'}</p>
+        <p class="hero-sub">${s ? (s.coach ?? s.sub) : 'Entra a Gimnàs per posar en marxa les 12 setmanes.'}</p>
         <span class="cta">${s && s.cat !== 'recovery' ? 'Començar' : 'Veure'} →</span>
       </button>
 

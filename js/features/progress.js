@@ -5,6 +5,8 @@ import { calculateTargets, getCurrentProfile, saveWeighIn, ACTIVITY_OPTIONS, PHA
 import { dailyWeights, weightSummary, weighInDue, bmi, daysBetween } from '../data/weightStats.js';
 import { OUTDOOR_OPTIONS } from '../data/outdoor.js';
 import { exerciseProgress, weeklyVolume } from '../data/strengthStats.js';
+import { loadGoals } from './strengthGoals.js';
+import { fmtKg } from '../data/progression.js';
 import { getExerciseById } from '../data/exercises.js';
 import { getWorkoutUsagesForExercise } from '../data/workouts.js';
 import { parseRepRange } from '../data/progression.js';
@@ -283,6 +285,30 @@ function setText(best, bodyweight, maxReps, unit = 'reps') {
   return `${fmt(best.weight, best.weight % 1 ? 1 : 0)} kg × ${best.reps}`;
 }
 
+function goalsCardHtml({ list, achieved }) {
+  if (!list.length && !achieved.length) {
+    return `<div class="coach-card"><div class="card-title">Fites</div><p style="margin:0; font-size:14px; color:var(--color-text-muted);">Quan portis 2 sessions d'un exercici principal, el coach et proposarà fites a 4 i 12 setmanes.</p></div>`;
+  }
+  const row = (g) => {
+    const daysLeft = Math.round((new Date(g.due + 'T00:00:00') - new Date(isoDate() + 'T00:00:00')) / 86400000);
+    return `
+      <div class="goal-row">
+        <div class="goal-top"><span>${g.name}</span><span class="tgt">${fmtKg(g.weight)} kg × ${g.reps}</span></div>
+        <div class="goal-bar"><span style="width:${Math.round(g.progress * 100)}%"></span></div>
+        <div class="goal-meta"><span>${Math.round(g.progress * 100)} %</span><span>${daysLeft >= 0 ? `queden ${daysLeft} dies` : 'fora de termini: el coach la recalcularà'}</span></div>
+      </div>`;
+  };
+  const short = list.filter((g) => g.kind === 'short');
+  const long = list.filter((g) => g.kind === 'long');
+  return `
+    <div class="coach-card">
+      <div class="coach-head"><span class="coach-avatar">${icon('trophy', 18)}</span><div><div class="card-title" style="margin:0;">Fites</div><div style="font-size:13px; color:var(--color-text-muted);">${achieved.length} aconseguides fins ara</div></div></div>
+      ${short.length ? `<p class="section-label">A 4 setmanes</p>${short.map(row).join('')}` : ''}
+      ${long.length ? `<p class="section-label" style="margin-top:14px;">A 12 setmanes</p>${long.map(row).join('')}` : ''}
+      <p class="muted-note" style="margin-bottom:0;">Les calcula el coach a partir del teu nivell actual. Quan n'aconsegueixes una, en posa una de nova més amunt.</p>
+    </div>`;
+}
+
 async function strengthView() {
   const rows = await getAll('setLog');
   const today = isoDate();
@@ -293,7 +319,9 @@ async function strengthView() {
   const vol = weeklyVolume(rows, today);
   const volDelta = vol.lastWeek ? Math.round(((vol.thisWeek - vol.lastWeek) / vol.lastWeek) * 100) : null;
   const stagnant = list.filter((x) => x.stagnant);
+  const goals = await loadGoals();
   return `
+    ${goalsCardHtml(goals)}
     <div class="stat-grid">
       <div class="card"><div class="stat-number">${new Intl.NumberFormat('ca-ES').format(vol.thisWeek)}</div><div class="stat-label">kg mobilitzats aquesta setmana (${vol.daysThisWeek} ${vol.daysThisWeek === 1 ? 'dia' : 'dies'})</div></div>
       <div class="card"><div class="stat-number">${new Intl.NumberFormat('ca-ES').format(vol.lastWeek)}</div><div class="stat-label">la setmana passada${volDelta !== null && vol.daysThisWeek ? ` (${volDelta >= 0 ? '+' : '−'}${Math.abs(volDelta)} %)` : ''}</div></div>

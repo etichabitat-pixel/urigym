@@ -1,7 +1,8 @@
 // Per-set logging (kg × reps × RPE) inside an expanded exercise, with the
 // load suggestion and stagnation warning from js/data/progression.js.
 import { getAllByIndex, put } from '../db.js';
-import { parseRepRange, suggestNextLoad, groupByDate, isStagnant, fmtKg, platesPerSide } from '../data/progression.js';
+import { parseRepRange, groupByDate, isStagnant, fmtKg, platesPerSide } from '../data/progression.js';
+import { prescribe, trainingSessions, loadStepFor, ACTION_LABEL, restSecondsFor as coachRest } from '../data/coach.js';
 import { startRestTimer } from './restTimer.js';
 import { todayIso } from '../utils/date.js';
 
@@ -25,7 +26,7 @@ function shortDate(iso) {
 // Heavier, low-rep work gets a longer default rest.
 export function restSecondsFor(range) {
   if (!range || range.unit !== 'reps') return 60;
-  return range.min <= 6 ? 120 : 90;
+  return coachRest(`${range.min}-${range.max}`);
 }
 
 function unitLabel(range) {
@@ -40,9 +41,10 @@ function fmtSet(s, range) {
 
 const SUGGESTION_STYLE = {
   increase: 'border-left-color: var(--color-success, #4caf50);',
+  harder: 'border-left-color: var(--color-success, #4caf50);',
   decrease: 'border-left-color: var(--color-danger, #e57373);',
-  hold: 'border-left-color: var(--color-primary);',
-  none: 'border-left-color: var(--color-border);',
+  deload: 'border-left-color: #a9c4ee;',
+  new: 'border-left-color: var(--color-border);',
 };
 
 const BARS = [
@@ -61,28 +63,31 @@ function platesText(total, bar) {
 
 // `exerciseId` is the log key: the original exercise id, or `${id}__alt` when
 // the "machine busy" alternative is in use, so the two keep separate loads.
-export async function setLoggerHtml(exerciseId, setCount, repsText) {
+export async function setLoggerHtml(exerciseId, setCount, repsText, { deload = false } = {}) {
   const range = parseRepRange(repsText);
   const today = todayIso();
-  const sessions = groupByDate(await getAllByIndex('setLog', 'exerciseId', exerciseId));
+  const allRows = await getAllByIndex('setLog', 'exerciseId', exerciseId);
+  const sessions = groupByDate(allRows);
   const todaySession = sessions.find((s) => s.date === today);
   const previous = sessions.filter((s) => s.date < today).at(-1);
-  const suggestion = suggestNextLoad(previous?.sets, range);
+  const lastTraining = trainingSessions(allRows, today).at(-1);
+  const rx = prescribe({ lastSets: lastTraining?.sets, repsText, setCount, step: loadStepFor(exerciseId), deload });
+  const suggestion = { action: rx.action, message: rx.why ? `<strong>${ACTION_LABEL[rx.action]}${rx.headline ? ` · ${rx.headline}` : ''}.</strong> ${rx.why}` : '' };
   const stagnant = isStagnant(sessions.filter((s) => s.date < today), today);
-  const prefillKg = suggestion.weight ?? (previous ? Math.max(...previous.sets.map((s) => s.weight || 0)) : '');
+  const prefillKg = rx.sets[0]?.weight ?? (previous ? Math.max(...previous.sets.map((s) => s.weight || 0)) : '');
 
   const rows = [];
   for (let i = 0; i < setCount; i += 1) {
     const logged = todaySession?.sets.find((s) => s.setIndex === i);
     const draft = drafts.get(draftKey(today, exerciseId, i));
-    const kg = draft?.weight ?? (logged ? logged.weight : prefillKg);
+    const kg = draft?.weight ?? (logged ? logged.weight : (rx.sets[i]?.weight ?? prefillKg));
     const repsVal = draft?.reps ?? (logged ? logged.reps : '');
     const rpeVal = draft?.rpe ?? (logged?.rpe != null ? String(logged.rpe) : '');
     rows.push(`
       <div class="set-row${logged && !draft ? ' saved' : ''}" data-set-row="${i}">
         <span class="set-num">${i + 1}</span>
         <input type="number" inputmode="decimal" step="0.5" min="0" data-set-field="weight" value="${kg === 0 || kg ? kg : ''}" placeholder="kg" aria-label="Sèrie ${i + 1}, kg">
-        <input type="number" inputmode="numeric" step="1" min="0" data-set-field="reps" value="${repsVal}" placeholder="${range ? range.max : ''}" aria-label="Sèrie ${i + 1}, ${unitLabel(range)}">
+        <input type="number" inputmode="numeric" step="1" min="0" data-set-field="reps" value="${repsVal}" placeholder="${rx.sets[i]?.reps ?? (range ? range.max : '')}" aria-label="Sèrie ${i + 1}, ${unitLabel(range)}">
         <select data-set-field="rpe" aria-label="Sèrie ${i + 1}, esforç RPE">
           <option value="">RPE</option>
           ${RPE_OPTIONS.map((r) => `<option value="${r}" ${rpeVal === String(r) ? 'selected' : ''}>${r}</option>`).join('')}
@@ -93,8 +98,8 @@ export async function setLoggerHtml(exerciseId, setCount, repsText) {
   }
 
   return `
-    <div class="set-logger" data-set-logger="${exerciseId}" data-reps-text="${repsText}">
-      ${suggestion.message ? `<div class="set-suggestion" style="${SUGGESTION_STYLE[suggestion.action]}">${suggestion.message}</div>` : ''}
+    <div class="set-logger" data-set-logger="${exerciseId}" data-reps-text="${repsText}"${deload ? ' data-deload="1"' : ''}>
+      ${suggestion.message ? `<div class="set-suggestion" style="${SUGGESTION_STYLE[suggestion.action] ?? 'border-left-color: var(--color-primary);'}">${suggestion.message}</div>` : ''}
       ${stagnant ? `<div class="set-suggestion" style="border-left-color: var(--color-danger, #e57373);"><strong>Fa un mes que no avances en aquest exercici.</strong> Cal pujar repeticions o kg aquesta setmana.</div>` : ''}
       ${previous ? `<p class="set-previous">Última vegada (${shortDate(previous.date)}): ${previous.sets.map((s) => fmtSet(s, range)).join(' · ')}</p>` : ''}
       <div class="set-head"><span>#</span><span>kg</span><span>${unitLabel(range)}</span><span>Esforç</span><span></span></div>
@@ -136,6 +141,7 @@ export function attachSetLoggerListeners(container) {
         reps,
         rpe: Number.isFinite(rpe) ? rpe : null,
         loggedAt: new Date().toISOString(),
+        ...(logger.dataset.deload ? { deload: true } : {}),
       });
       if (Number.isFinite(weight) && weight > 0 && !exerciseId.includes('__')) {
         // Keep the single "weight I use" field of the exercise library in sync.

@@ -53,9 +53,17 @@ async function detailBlock(ex) {
       <ul>${ex.cues.map((c) => `<li>${c}</li>`).join('')}</ul>
       <p><strong>Errors comuns:</strong></p>
       <ul>${ex.commonMistakes.map((c) => `<li>${c}</li>`).join('')}</ul>
-      <p><strong>${ex.homeShort.name}</strong> (dia de nens): ${ex.homeShort.notes}</p>
-      <p><strong>${ex.homeFull.name}</strong> (vacances): ${ex.homeFull.notes}</p>
-      ${ex.videoUrl ? `<a class="video-link-secondary" href="${ex.videoUrl}" target="_blank" rel="noopener">▶ Vídeo tutorial complet (opcional)</a>` : ''}
+      ${ex.videoUrl ? `<a class="video-btn" href="${ex.videoUrl}" target="_blank" rel="noopener">${icon('play', 18)}Veure com es fa <span class="video-btn-src">YouTube</span></a>` : ''}
+      <p class="section-label" style="margin-top:18px;">Altres versions</p>
+      ${[[ex.homeShort, 'Casa, sessió curta'], [ex.homeFull, 'Casa, sessió completa'], [ex.gymAlt, 'Màquina ocupada']].filter(([v]) => v).map(([v, when]) => `
+        <div class="variant-row">
+          <div style="flex:1; min-width:0;">
+            <div class="variant-when">${when}</div>
+            <strong>${v.name}</strong>
+            <p style="margin:2px 0 0;">${v.notes}</p>
+          </div>
+          ${v.videoUrl ? `<a class="video-btn small" href="${v.videoUrl}" target="_blank" rel="noopener" aria-label="Veure com es fa: ${v.name}">${icon('play', 14)}Vídeo</a>` : ''}
+        </div>`).join('')}
     </div>
   `;
 }

@@ -15,6 +15,12 @@ import { setLoggerHtml, attachSetLoggerListeners } from './setLogger.js';
 import { startRestTimer } from './restTimer.js';
 import { INTENSITY_TECHNIQUES } from '../data/intensity.js';
 import { todayIso } from '../utils/date.js';
+import { isDeloadWeek, ACTION_LABEL } from '../data/coach.js';
+import { openWorkoutPlayer, sessionPreview, savedWorkout } from './workoutPlayer.js';
+import { loadGoals } from './strengthGoals.js';
+import { fmtKg } from '../data/progression.js';
+
+let currentDeload = false;
 
 // `category` is chosen manually and independent from what the fixed weekly
 // schedule says today "should" be — that schedule only picks the initial
@@ -129,7 +135,8 @@ function categorySelector() {
 
 async function exerciseRow(item, phase, variant) {
   const ex = getExerciseById(item.exerciseId);
-  const sets = getSetsForPhase(item.baseSets, phase);
+  const phaseSets = getSetsForPhase(item.baseSets, phase);
+  const sets = currentDeload ? Math.max(2, phaseSets - 1) : phaseSets;
   const useAlt = variant === 'gym' && ex.gymAlt && state.altOn.has(ex.id);
   const display = variant === 'casaCurt' ? ex.homeShort : variant === 'casaComplet' ? ex.homeFull : null;
   const label = display ? `${ex.name} → ${display.name}` : useAlt ? `${ex.gymAlt.name} <span class="badge">alternativa</span>` : ex.name;
@@ -162,17 +169,22 @@ function altToggleHtml(ex, useAlt) {
   `;
 }
 
+function videoButtonHtml(url) {
+  if (!url) return '';
+  return `<a class="video-btn" href="${url}" target="_blank" rel="noopener">${icon('play', 18)}Veure com es fa <span class="video-btn-src">YouTube</span></a>`;
+}
+
 async function renderExerciseDetail(ex, homeInfo, sets, reps, variant, useAlt) {
   // Separate histories so loads don't mix: machine-busy alternative and home
   // variants each get their own key (the library's weight only follows the gym one).
   const logId = useAlt ? `${ex.id}__alt` : variant === 'gym' ? ex.id : `${ex.id}__casa`;
   const otherNote = useAlt || homeInfo
-    ? `<p class="muted-note" style="margin:0 0 8px;">La imatge, els punts clau i el vídeo són de l'exercici original (${ex.name}); el moviment és el mateix patró.</p>` : '';
+    ? `<p class="muted-note" style="margin:0 0 8px;">La imatge i els punts clau són de l'exercici original (${ex.name}); el moviment és el mateix patró. El vídeo és el d'aquesta versió.</p>` : '';
   return `
     <div class="card" style="margin-top:8px">
       ${variant === 'gym' ? altToggleHtml(ex, useAlt) : ''}
       ${otherNote}
-      ${await setLoggerHtml(logId, sets, reps)}
+      ${await setLoggerHtml(logId, sets, reps, { deload: currentDeload })}
       ${renderExerciseVisual(ex)}
       ${homeInfo ? `
         <p style="display:flex; align-items:center; gap:6px;">${icon('casa', 16)}<strong>${homeInfo.name}:</strong> ${homeInfo.notes}</p>
@@ -184,7 +196,7 @@ async function renderExerciseDetail(ex, homeInfo, sets, reps, variant, useAlt) {
         <p><strong>Errors comuns:</strong></p>
         <ul>${ex.commonMistakes.map((c) => `<li>${c}</li>`).join('')}</ul>
       `}
-      ${ex.videoUrl ? `<a class="video-link-secondary" href="${ex.videoUrl}" target="_blank" rel="noopener">▶ Vídeo tutorial complet (opcional)</a>` : ''}
+      ${videoButtonHtml((useAlt ? ex.gymAlt : homeInfo)?.videoUrl ?? ex.videoUrl)}
     </div>
   `;
 }
@@ -244,6 +256,7 @@ async function strengthSessionHtml(letter, status, alreadyDone, variant, extraTo
   const rows = await Promise.all(template.map((item) => exerciseRow(item, status.phase, variant)));
   return `
     <h2 class="session-title">Sessió ${letter} — ${status.phase} (setmana ${status.week})</h2>
+    <p class="muted-note" style="margin-top:-4px;">Vista de llista: per apuntar o corregir sèries a mà. Per entrenar, fes servir «Començar entrenament».</p>
     ${extraToggle}
     ${warmupSection()}
     <div class="card">
@@ -270,7 +283,7 @@ function techniquesSection() {
             <div style="flex:1;">
               <p style="margin:0;"><strong>${t.name}:</strong> ${t.how}</p>
               <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-                <a class="video-link-secondary" href="${t.videoUrl}" target="_blank" rel="noopener">▶ Vídeo</a>
+                <a class="video-btn small" href="${t.videoUrl}" target="_blank" rel="noopener">${icon('play', 14)}Veure com es fa</a>
                 ${t.timerSeconds ? `<button type="button" class="secondary" data-technique-timer="${t.timerSeconds}">Compte enrere de ${t.timerSeconds} s</button>` : ''}
               </div>
             </div>
@@ -394,6 +407,10 @@ async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
     recovery: 'Recuperació',
   };
   const dateText = new Date().toLocaleDateString('ca-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const isStrength = currentState.category === 'gym' || currentState.category === 'casa';
+  const variant = currentState.category === 'gym' ? 'gym' : currentState.casaVariant;
+  const saved = savedWorkout();
+  const resuming = isStrength && saved && saved.letter === letter && saved.variant === variant;
   return `
     <section class="hero-card">
       <div class="eyebrow">Avui · ${dateText}</div>
@@ -403,7 +420,43 @@ async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
         <span class="pill">${targets.proteinG} g proteïna</span>
         ${alreadyDone ? `<span class="pill pill-gold">${icon('check', 14)}Sessió feta</span>` : ''}
       </div>
-      <p class="hero-sub" style="margin-bottom:0;">${alreadyDone ? 'Bona feina. Avui ja està.' : 'Quan acabis, marca-la com a feta al final de la sessió.'}</p>
+      <p class="hero-sub" style="margin-bottom:0;">${alreadyDone ? 'Bona feina. Avui ja està.' : isStrength ? 'El coach et guia sèrie a sèrie: objectiu, descans i resum final.' : 'Quan acabis, marca-la com a feta.'}</p>
+      ${isStrength ? `<button type="button" class="primary hero-cta" id="wp-start">${icon('play', 18)}${resuming ? "Continua l'entrenament" : alreadyDone ? 'Torna a obrir l\'entrenament' : 'Començar entrenament'}</button>` : ''}
+    </section>
+  `;
+}
+
+async function coachCardHtml(letter, variant, status) {
+  const items = await sessionPreview({ letter, variant, status, deload: currentDeload });
+  const ups = items.filter((it) => it.rx.action === 'increase').length;
+  const firstTime = items.every((it) => it.rx.action === 'new');
+  const { list } = await loadGoals();
+  const goals = list.filter((g) => g.kind === 'short').sort((a, b) => b.progress - a.progress).slice(0, 2);
+  const line = currentDeload
+    ? 'Setmana suau: una sèrie menys i una mica menys de pes. Recuperes i la setmana que ve tornes més fort.'
+    : firstTime ? 'Primera vegada amb aquesta sessió: avui busquem el pes de cada exercici. Després, jo m\'encarrego de pujar-lo.'
+      : ups ? `Avui puges pes en ${ups} exercici${ups > 1 ? 's' : ''}. En la resta, una repetició més per sèrie.`
+        : 'Avui toca sumar repeticions amb el mateix pes. Així es prepara la pujada següent.';
+  return `
+    <section class="coach-card">
+      <div class="coach-head">
+        <span class="coach-avatar">${icon('target', 18)}</span>
+        <div><div class="card-title" style="margin:0;">El teu coach</div><div style="font-size:13px; color:var(--color-text-muted);">${status.phase} · setmana ${status.week}${currentDeload ? ' · descàrrega' : ''}</div></div>
+      </div>
+      <p style="margin:0 0 8px; font-size:14px;">${line}</p>
+      ${items.map((it) => `
+        <div class="coach-row">
+          <span class="name">${it.name}</span>
+          <span class="tgt">${it.setCount} × ${it.rx.headline || it.repsText}</span>
+          <span class="wp-badge wp-badge-${it.rx.action}">${ACTION_LABEL[it.rx.action]}</span>
+        </div>`).join('')}
+      ${goals.length ? `
+        <p class="section-label" style="margin-top:14px;">Fites a 4 setmanes</p>
+        ${goals.map((g) => `
+          <div class="goal-row">
+            <div class="goal-top"><span>${g.name}</span><span class="tgt">${fmtKg(g.weight)} kg × ${g.reps}</span></div>
+            <div class="goal-bar"><span style="width:${Math.round(g.progress * 100)}%"></span></div>
+          </div>`).join('')}` : ''}
     </section>
   `;
 }
@@ -413,6 +466,7 @@ export async function renderTodayScreen(container) {
   const today = new Date();
   const sessionType = getSessionTypeForDate(today, start);
   const status = getProgramStatus(today, start);
+  currentDeload = isDeloadWeek(status);
   const alreadyDone = await isTodayLogged();
   const sessionLogRows = await getAll('sessionLog');
   const banner = motivationalBanner(daysSinceLastSession(sessionLogRows, today));
@@ -437,8 +491,19 @@ export async function renderTodayScreen(container) {
   }
 
   const summaryCard = await todaySummaryCardHtml(state, letter, alreadyDone);
-  container.innerHTML = `${banner}${searchBarHtml(dashboardSearchTerm)}${searchResultsHtml(dashboardSearchTerm)}${summaryCard}${categorySelector()}${body}`;
+  const isStrength = state.category === 'gym' || state.category === 'casa';
+  const variant = state.category === 'gym' ? 'gym' : state.casaVariant;
+  const coach = isStrength ? await coachCardHtml(letter, variant, status) : '';
+  container.innerHTML = `${banner}${searchBarHtml(dashboardSearchTerm)}${searchResultsHtml(dashboardSearchTerm)}${summaryCard}${categorySelector()}${coach}${body}`;
   attachTodayListeners(container);
+  const startBtn = container.querySelector('#wp-start');
+  if (startBtn) {
+    startBtn.addEventListener('click', () => openWorkoutPlayer({
+      letter, variant, status, deload: currentDeload,
+      onDone: async () => { await markTodayDone(getMarkDonePayload(state)); renderTodayScreen(container); },
+      onClose: () => renderTodayScreen(container),
+    }));
+  }
 }
 
 function attachTodayListeners(container) {

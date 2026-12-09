@@ -20,59 +20,8 @@ export function fmtKg(kg) {
   return String(kg).replace('.', ',');
 }
 
-// Loads move in 2.5 kg steps (1.25 kg plate per side), so every suggestion
-// can actually be loaded on a bar.
-const STEP_KG = 2.5;
-
 function isComplete(set) {
   return set && Number.isFinite(set.weight) && Number.isFinite(set.reps) && set.reps > 0;
-}
-
-// Given the sets of the most recent previous session of one exercise and its
-// target range, returns what to do today:
-//   { action: 'increase' | 'decrease' | 'hold' | 'none', weight, message }
-// Rules (coach's strength guide):
-//  - every working set reached the top of the range with effort RPE ≤ 7
-//    → add 2.5 kg.
-//  - top of the range but harder (RPE 8–10) or effort not noted → keep the
-//    load until it feels easier.
-//  - any set fell short of the bottom of the range → lower the load.
-//  - otherwise keep the load and aim for one more rep per set.
-//  - bodyweight work (0 kg) talks about reps and harder variants, not kg.
-export function suggestNextLoad(lastSets, range) {
-  if (!range || range.unit !== 'reps') return { action: 'none', weight: null, message: '' };
-  const sets = (lastSets ?? []).filter(isComplete);
-  if (sets.length === 0) {
-    return { action: 'none', weight: null, message: 'Primer dia: tria el pes més alt que et deixi fer les repeticions amb bona tècnica i un esforç de 7–10.' };
-  }
-  const topWeight = Math.max(...sets.map((s) => s.weight));
-  const working = sets.filter((s) => s.weight === topWeight);
-  const short = working.some((s) => s.reps < range.min);
-  const atTop = working.every((s) => s.reps >= range.max);
-
-  if (topWeight === 0) {
-    if (short) return { action: 'hold', weight: 0, message: `No vas arribar a ${range.min} reps. Fes la variant més fàcil fins que hi arribis.` };
-    if (atTop) return { action: 'hold', weight: 0, message: `Ja fas ${range.max} reps sense pes: passa a la variant més difícil o afegeix-hi pes.` };
-    return { action: 'hold', weight: 0, message: 'Intenta fer 1 repetició més a cada sèrie.' };
-  }
-
-  if (short) {
-    const weight = Math.max(0, Math.floor((topWeight - Math.max(STEP_KG, topWeight * 0.1)) / STEP_KG) * STEP_KG);
-    return { action: 'decrease', weight, message: `No vas arribar a ${range.min} reps amb ${fmtKg(topWeight)} kg. Baixa a ${fmtKg(weight)} kg.` };
-  }
-
-  if (atTop) {
-    const allNoted = working.every((s) => Number.isFinite(s.rpe));
-    const easy = allNoted && working.every((s) => s.rpe <= 7);
-    if (easy) {
-      const weight = topWeight + STEP_KG;
-      return { action: 'increase', weight, message: `Vas fer ${range.max} reps a totes les sèries amb esforç baix. Puja a ${fmtKg(weight)} kg (+${fmtKg(STEP_KG)} kg).` };
-    }
-    const why = allNoted ? 'però et va costar (esforç 8–10)' : "però no vas apuntar l'esforç";
-    return { action: 'hold', weight: topWeight, message: `Vas fer ${range.max} reps ${why}. Mantén ${fmtKg(topWeight)} kg; quan les facis amb esforç 7 o menys, puja 2,5 kg.` };
-  }
-
-  return { action: 'hold', weight: topWeight, message: `Mantén ${fmtKg(topWeight)} kg i intenta fer 1 repetició més a cada sèrie.` };
 }
 
 // Best set of a session: heaviest weight, then most reps.
