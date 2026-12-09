@@ -190,7 +190,7 @@ export const EXERCISES = [
     homeFull: {
       name: 'Progressió cap a la dominada (mètode NachoGST, 3 fases)',
       notes: '1) Remada horitzontal + activació escapular en suspensió, 6-8 reps amb tècnica neta. 2) Dominades amb peus a terra, progressant de cames doblegades a esteses i finalment elevades a un banc. 3) Dominades assistides amb banda elàstica, reduint l\'assistència a mesura que guanyes força. Font: nachogst.com.',
-      videoUrl: 'https://www.youtube.com/watch?v=1IdDV6QbXas',
+      videoUrl: 'https://www.youtube.com/watch?v=DBhELEoAB_A',
     },
     gymAlt: { name: 'Dominada assistida a màquina', notes: "Agafada una mica més ampla que les espatlles; tria l'assistència que et deixi fer les repeticions i baixa controlant.", videoUrl: 'https://www.youtube.com/watch?v=lgE47t3dr2Q' },
   },
