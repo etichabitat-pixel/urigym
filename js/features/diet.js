@@ -4,15 +4,19 @@ import { FOOD_GROUPS, MEAL_TEMPLATES, COOKING_TIPS } from '../data/foods.js';
 import { get } from '../db.js';
 import { renderShoppingList } from './shoppingList.js';
 import { icon } from '../data/icons.js';
+import { getActivePlan, renderCoachView, bindCoachView, resetCoachMenu, cookedCalculator, bindCookedCalculator } from './coachMenu.js';
 
 const state = {
   chosen: { breakfast: 0, lunch: 0, dinner: 0 },
-  view: 'foods', // 'foods' | 'examples' | 'shopping'
+  // With a coach plan: 'menu' | 'shopping' | 'foods'.
+  // Without: 'foods' | 'examples' | 'oldShopping'.
+  view: null,
   expandedGroup: null,
 };
 
 export function resetDietView() {
-  if (state.view === 'shopping') state.view = 'examples';
+  if (state.view === 'oldShopping') state.view = 'examples';
+  resetCoachMenu();
 }
 
 export function presetFoodGroup(groupId) {
@@ -142,7 +146,43 @@ function examplesView() {
 }
 
 export async function renderDietScreen(container) {
-  if (state.view === 'shopping') {
+  const plan = await getActivePlan();
+  const planViews = ['menu', 'shopping', 'foods'];
+  const basicViews = ['foods', 'examples', 'oldShopping'];
+  // A plan that just appeared (loaded from Config) opens on today's menu.
+  if (plan && (!planViews.includes(state.view) || !state.hadPlan)) state.view = 'menu';
+  state.hadPlan = !!plan;
+  if (!plan && !basicViews.includes(state.view)) state.view = 'foods';
+
+  if (plan) {
+    const body = state.view === 'foods' ? `${cookedCalculator(plan)}${foodsView()}` : await renderCoachView(state.view, plan);
+    container.innerHTML = `
+      <h2>Dieta</h2>
+      <div class="segmented">
+        <button data-view="menu" class="${state.view === 'menu' ? 'selected' : ''}">Avui menjo</button>
+        <button data-view="shopping" class="${state.view === 'shopping' ? 'selected' : ''}">Compra</button>
+        <button data-view="foods" class="${state.view === 'foods' ? 'selected' : ''}">Aliments</button>
+      </div>
+      ${body}
+    `;
+    container.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.view;
+        renderDietScreen(container);
+      });
+    });
+    container.querySelectorAll('[data-expand-group]').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.expandedGroup = state.expandedGroup === el.dataset.expandGroup ? null : el.dataset.expandGroup;
+        renderDietScreen(container);
+      });
+    });
+    bindCoachView(container, plan, () => renderDietScreen(container));
+    bindCookedCalculator(container, plan);
+    return;
+  }
+
+  if (state.view === 'oldShopping') {
     renderShoppingList(container, () => {
       state.view = 'examples';
       renderDietScreen(container);
@@ -160,6 +200,7 @@ export async function renderDietScreen(container) {
     <div class="card">
       <p><strong>Objectiu diari:</strong> ${targets.targetKcal} kcal · ${targets.proteinG}g proteïna · ${targets.fatG}g greix · ${targets.carbsG}g hidrats</p>
     </div>
+    <div class="card note-card"><p style="margin:0;">Tens el pla del coach? Carrega'l a <strong>Config → Pla de nutrició</strong> i aquí veuràs el menú de cada dia amb grams.</p></div>
     <div class="segmented">
       <button data-view="foods" class="${state.view === 'foods' ? 'selected' : ''}">Aliments i quantitats</button>
       <button data-view="examples" class="${state.view === 'examples' ? 'selected' : ''}">Exemples d'àpats</button>
@@ -188,7 +229,7 @@ export async function renderDietScreen(container) {
   const shoppingBtn = container.querySelector('#show-shopping-list');
   if (shoppingBtn) {
     shoppingBtn.addEventListener('click', () => {
-      state.view = 'shopping';
+      state.view = 'oldShopping';
       renderDietScreen(container);
     });
   }

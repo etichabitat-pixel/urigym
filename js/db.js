@@ -1,5 +1,5 @@
 const DB_NAME = 'urigym';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 // One shared connection for the whole app (opening one per operation made
 // dozens of connections per keystroke). Reset if the browser closes it.
@@ -48,6 +48,10 @@ function openDbOnce() {
         const store = db.createObjectStore('setLog', { keyPath: 'id' });
         store.createIndex('exerciseId', 'exerciseId');
         store.createIndex('date', 'date');
+      }
+      // One row per day of the coach meal plan: chosen options, swaps, done.
+      if (!db.objectStoreNames.contains('mealLog')) {
+        db.createObjectStore('mealLog', { keyPath: 'date' });
       }
     };
     request.onsuccess = () => {

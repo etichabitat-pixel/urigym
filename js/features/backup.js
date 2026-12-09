@@ -1,9 +1,10 @@
-import { getAll, put, get, putAllAtomic } from '../db.js';
+import { getAll, get, put, del, putAllAtomic } from '../db.js';
+import { validatePlan } from '../data/coachPlan.js';
 import { presetProgressView } from './progress.js';
 import { icon } from '../data/icons.js';
 import { todayIso } from '../utils/date.js';
 
-const STORES = ['profile', 'program', 'sessionLog', 'weightLog', 'exerciseWeights', 'setLog'];
+const STORES = ['profile', 'program', 'sessionLog', 'weightLog', 'exerciseWeights', 'setLog', 'mealLog'];
 
 export async function exportBackup() {
   const data = {};
@@ -30,6 +31,7 @@ const REQUIRED_KEY = {
   weightLog: null,
   exerciseWeights: 'exerciseId',
   setLog: 'id',
+  mealLog: 'date',
 };
 
 // Throws an Error with a message for the user if the file isn't a valid
@@ -80,11 +82,18 @@ export function showBackupPanel() {
 }
 
 async function renderPanelContent(panel, overlay) {
+  const planRow = await get('program', 'mealPlan');
 
   panel.innerHTML = `
     <h3>Dades personals</h3>
     <p style="font-size:13px; color:var(--color-text-muted);">Edat, alçada, pes, objectiu i fase són a la teva fitxa.</p>
     <button class="secondary" id="open-sheet-btn" style="margin-bottom:8px; display:flex; align-items:center; justify-content:center; gap:6px;">Obrir la meva fitxa</button>
+
+    <hr>
+    <h3>Pla de nutrició del coach</h3>
+    <p style="font-size:13px; color:var(--color-text-muted);">${planRow ? `Carregat: <strong>${planRow.plan.title}</strong>.` : 'Cap pla carregat. Tria el fitxer del pla (el que acaba en <em>.urigym.json</em>).'} El pla es queda només en aquest mòbil i a les còpies de seguretat.</p>
+    <label class="secondary file-btn" style="margin-bottom:8px;">${planRow ? 'Canviar el pla' : 'Carregar el pla'}<input type="file" id="plan-input" accept=".json,application/json" hidden></label>
+    ${planRow ? '<button class="secondary" id="remove-plan-btn" style="margin-bottom:8px;">Treure el pla</button>' : ''}
 
     <hr>
     <h3>Còpia de seguretat</h3>
@@ -116,6 +125,33 @@ async function renderPanelContent(panel, overlay) {
       // Let the same file be picked again after fixing it.
       e.target.value = '';
     }
+  });
+  panel.querySelector('#plan-input').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch {
+        throw new Error('El fitxer no es pot llegir (no és un JSON vàlid).');
+      }
+      const plan = validatePlan(data);
+      await put('program', { id: 'mealPlan', plan, loadedAt: todayIso() });
+      alert(`Pla carregat: ${plan.title}.`);
+      overlay.remove();
+      window.dispatchEvent(new Event('urigym:data-changed'));
+    } catch (err) {
+      alert(`No s'ha carregat el pla. ${err.message}`);
+    } finally {
+      e.target.value = '';
+    }
+  });
+  panel.querySelector('#remove-plan-btn')?.addEventListener('click', async () => {
+    if (!confirm("Treure el pla del coach? Les menjades que ja has marcat es guarden.")) return;
+    await del('program', 'mealPlan');
+    overlay.remove();
+    window.dispatchEvent(new Event('urigym:data-changed'));
   });
   panel.querySelector('#close-btn').addEventListener('click', () => overlay.remove());
 }
