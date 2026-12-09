@@ -1,7 +1,7 @@
 import { getAll, put, get, del } from '../db.js';
 import { getProgramStatus, getExpectedSessionsForWeek, WEEKDAY_SCHEDULE } from '../data/program.js';
 import { icon } from '../data/icons.js';
-import { calculateTargets, getCurrentProfile, saveWeighIn, ACTIVITY_OPTIONS, PHASE_OPTIONS, phaseById } from '../data/profile.js';
+import { calculateTargets, getCurrentProfile, saveWeighIn, ACTIVITY_OPTIONS, PHASE_OPTIONS, phaseById, parseKidsAges } from '../data/profile.js';
 import { dailyWeights, weightSummary, weighInDue, bmi, daysBetween } from '../data/weightStats.js';
 import { OUTDOOR_OPTIONS } from '../data/outdoor.js';
 import { exerciseProgress, weeklyVolume } from '../data/strengthStats.js';
@@ -343,6 +343,9 @@ async function sheetView() {
         <label>Activitat
           <select id="sheet-activity">${ACTIVITY_OPTIONS.map((a) => `<option value="${a.value}" ${a.value === p.activityMultiplier ? 'selected' : ''}>${a.label}</option>`).join('')}</select>
         </label>
+        <label class="span-2">Edats dels fills (per a les racions dels dies que hi són)
+          <input type="text" inputmode="numeric" id="sheet-kids" value="${(p.kidsAges ?? []).join(', ')}" placeholder="p. ex. 12, 9">
+        </label>
         <label class="span-2">Fase
           <select id="sheet-phase">${PHASE_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === phase.id ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
         </label>
@@ -391,7 +394,7 @@ export async function renderProgressScreen(container) {
     : view === 'sheet' ? await sheetView()
     : await summaryView();
   container.innerHTML = `
-    <h2>Progrés</h2>
+    <h2 class="screen-title">Progrés</h2>
     <div class="segmented">
       ${tabs.map((tb) => `<button data-progress-view="${tb.id}" class="${view === tb.id ? 'selected' : ''}">${tb.label}</button>`).join('')}
     </div>
@@ -456,6 +459,7 @@ export async function renderProgressScreen(container) {
       goalWeightKg: Number.isFinite(goal) && goal > 20 ? goal : null,
       activityMultiplier: Number(container.querySelector('#sheet-activity').value),
       phase: container.querySelector('#sheet-phase').value,
+      kidsAges: parseKidsAges(container.querySelector('#sheet-kids').value),
       updatedAt: new Date().toISOString(),
     });
     await renderProgressScreen(container);

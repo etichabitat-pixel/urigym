@@ -77,7 +77,7 @@ export async function renderExerciseLibraryScreen(container) {
   const filtered = EXERCISES.filter(matchesSearch);
   const cards = await Promise.all(filtered.map(exerciseCard));
   container.innerHTML = `
-    <h2>Exercicis</h2>
+    <h2 class="screen-title">Exercicis</h2>
     <div class="search-bar">
       ${icon('search')}
       <input type="search" id="exercise-search" placeholder="Cerca per nom o grup muscular..." value="${searchTerm}">

@@ -31,7 +31,18 @@ export const DEFAULT_PROFILE = {
   activityMultiplier: 1.375,
   phase: 'perdua',
   goalWeightKg: null,
+  kidsAges: [],
 };
+
+// "12, 9" → [12, 9]
+export function parseKidsAges(text) {
+  return String(text ?? '').split(/[^0-9]+/).map(Number).filter((n) => n > 0 && n < 19).slice(0, 8);
+}
+
+export async function saveKidsAges(ages) {
+  const current = (await get('profile', 'main')) ?? { ...DEFAULT_PROFILE };
+  await put('profile', { ...current, id: 'main', kidsAges: ages, updatedAt: new Date().toISOString() });
+}
 
 export async function seedProfileIfMissing() {
   const existing = await get('profile', 'main');

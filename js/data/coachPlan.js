@@ -2,6 +2,30 @@
 // itself is private and never part of the app code: this module only knows
 // how to read it. Pure functions, tested with node.
 import { mondayIso } from './weightStats.js';
+import { getRecipe, recipesFor, RECIPE_CATEGORIES, familyFactor } from './recipes.js';
+
+// Plan skeleton used when no coach plan is loaded: same three meals and
+// energy split, dishes come from the seasonal library.
+export const BASE_PLAN = {
+  format: 'urigym-meal-plan', version: 1, id: 'base', title: 'Menú de temporada', kcal: 1970, base: true,
+  slots: [
+    { id: 'mid', label: 'Mig matí', time: '11:15', kcal: 460, options: [] },
+    { id: 'lunch', label: 'Dinar', kcal: 850, options: [] },
+    { id: 'dinner', label: 'Sopar', kcal: 660, options: [] },
+  ],
+  exchanges: {},
+  rules: [
+    'Proteïna a cada menjada i mig plat de verdura.',
+    'Fruita i verdura: no cal pesar-les. Verdura sense límit.',
+    'Pesa en cru, llevat que digui «cuit».',
+    'Begudes: aigua, cafè o te sense sucre. Alcohol, molt ocasional.',
+  ],
+};
+
+// Meals eaten with the children on a kids' day (weekends: lunch too).
+export function familySlots(iso) {
+  return weekdayNumber(iso) >= 6 ? ['lunch', 'dinner'] : ['dinner'];
+}
 
 const WEEKDAYS = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'];
 
@@ -41,20 +65,25 @@ function allOptions(plan) {
 }
 
 export function findOption(plan, id) {
+  if (typeof id === 'string' && id.startsWith('r:')) {
+    const r = getRecipe(id);
+    return r ? { o: r, slot: plan.slots.find((s) => s.id === r.slot) ?? null } : null;
+  }
   return allOptions(plan).find((x) => x.o.id === id) ?? null;
 }
 
 // Options offered for a slot: its own week, plus the family dishes for
 // lunch and dinner.
-export function slotOptions(plan, slotId) {
+export function slotOptions(plan, slotId, season = null) {
   const slot = plan.slots.find((s) => s.id === slotId);
   if (!slot) return [];
   const fam = slotId === 'mid' ? [] : (plan.familyDishes?.options ?? []);
-  return [...slot.options, ...fam];
+  return [...slot.options, ...fam, ...recipesFor(slotId, season)];
 }
 
 export function defaultOptionId(plan, slotId, iso) {
   const slot = plan.slots.find((s) => s.id === slotId);
+  if (!slot?.options.length) return null;
   const n = weekdayNumber(iso);
   return (slot.options.find((o) => o.day === n) ?? slot.options[(n - 1) % slot.options.length]).id;
 }
@@ -119,6 +148,10 @@ export function resolveDay(plan, iso, log) {
   return plan.slots.map((slot) => {
     const entry = log?.slots?.[slot.id] ?? {};
     const optionId = entry.opt && findOption(plan, entry.opt) ? entry.opt : defaultOptionId(plan, slot.id, iso);
+    const withKids = !!log?.kids && familySlots(iso).includes(slot.id);
+    if (!optionId) {
+      return { slot, optionId: null, option: null, isFamily: false, movedFrom: null, items: [], kcal: slot.kcal ?? null, status: entry.status ?? null, changed: false, withKids };
+    }
     const { o: option, slot: origin } = findOption(plan, optionId);
     const isFamily = !origin;
     let items = option.items.map((it, idx) => {
@@ -141,12 +174,13 @@ export function resolveDay(plan, iso, log) {
       kcal: kcal && extra ? kcal + 150 : kcal,
       status: entry.status ?? null,
       changed: !!entry.opt && entry.opt !== defaultOptionId(plan, slot.id, iso),
+      withKids,
     };
   });
 }
 
 export function dayComplete(resolved) {
-  return resolved.every((m) => m.status === 'fet' || m.status === 'lliure');
+  return resolved.length > 0 && resolved.every((m) => m.status === 'fet' || m.status === 'lliure');
 }
 
 // Week summary: days fully followed, free meals used.
@@ -172,23 +206,30 @@ const CAT_ORDER = ['Proteïnes', 'Làctics', 'Hidrats', 'Llegums', 'Fruita i ver
 // Shopping list for the week containing anyIso, using each day's chosen
 // options and swaps. Free-meal slots are left out. From `fromIso` on only
 // (to shop for the rest of the week).
-export function weekShopping(plan, logsByDate, anyIso, fromIso = null) {
+export function weekShopping(plan, logsByDate, anyIso, fromIso = null, kidsAges = []) {
   const totals = new Map();
+  const famF = familyFactor(kidsAges);
   for (const d of weekDates(anyIso)) {
     if (fromIso && d < fromIso) continue;
     for (const m of resolveDay(plan, d, logsByDate[d])) {
       if (m.status === 'lliure') continue;
+      const f = m.withKids ? famF : 1;
       for (const it of m.items) {
         const key = it.n;
         const row = totals.get(key) ?? { n: it.n, g: 0, u: 0, ml: 0 };
-        if (it.g) row.g += it.g;
-        if (it.u) row.u += it.u;
-        if (it.ml) row.ml += it.ml;
+        if (it.g) row.g += it.g * f;
+        if (it.u) row.u += it.u * f;
+        if (it.ml) row.ml += it.ml * f;
         totals.set(key, row);
       }
     }
   }
-  const cats = plan.categories ?? {};
+  for (const row of totals.values()) {
+    row.g = row.g >= 100 ? Math.round(row.g / 10) * 10 : Math.round(row.g);
+    row.u = Math.ceil(row.u * 2) / 2;
+    row.ml = Math.round(row.ml);
+  }
+  const cats = { ...RECIPE_CATEGORIES, ...(plan.categories ?? {}) };
   const groups = new Map();
   for (const row of totals.values()) {
     const cat = cats[row.n] ?? (row.g || row.u || row.ml ? 'Altres' : 'Fruita i verdura');

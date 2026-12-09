@@ -243,7 +243,7 @@ async function strengthSessionHtml(letter, status, alreadyDone, variant, extraTo
   const template = WORKOUTS[letter][variant];
   const rows = await Promise.all(template.map((item) => exerciseRow(item, status.phase, variant)));
   return `
-    <h2>Sessió ${letter} — ${status.phase} (setmana ${status.week})</h2>
+    <h2 class="session-title">Sessió ${letter} — ${status.phase} (setmana ${status.week})</h2>
     ${extraToggle}
     ${warmupSection()}
     <div class="card">
@@ -321,7 +321,7 @@ function optionCard(o, selected, nameAttr, dataAttr) {
 
 function outdoorHtml(alreadyDone) {
   return `
-    <h2>Aire lliure</h2>
+    <h2 class="session-title">Aire lliure</h2>
     ${OUTDOOR_OPTIONS.map((o) => optionCard(o, state.outdoorOptionId === o.id, 'outdoor', 'outdoor')).join('')}
     <button class="primary" id="mark-done" ${isMarkDoneDisabled(state, alreadyDone) ? 'disabled' : ''}>${icon('check')}${alreadyDone ? 'Sessió feta' : 'Marcar sessió com a feta'}</button>
   `;
@@ -329,7 +329,7 @@ function outdoorHtml(alreadyDone) {
 
 function recoveryHtml(alreadyDone) {
   return `
-    <h2>Recuperació activa</h2>
+    <h2 class="session-title">Recuperació activa</h2>
     <p>Màquina de cardio suau al gimnàs — ideal per caps de setmana lliures o dies extra.</p>
     ${RECOVERY_OPTIONS.map((o) => optionCard(o, state.recoveryOptionId === o.id, 'recovery', 'recovery')).join('')}
     <button class="primary" id="mark-done" ${isMarkDoneDisabled(state, alreadyDone) ? 'disabled' : ''}>${icon('check')}${alreadyDone ? 'Sessió feta' : 'Marcar sessió com a feta'}</button>
@@ -393,19 +393,18 @@ async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
     outdoor: 'Aire lliure',
     recovery: 'Recuperació',
   };
+  const dateText = new Date().toLocaleDateString('ca-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   return `
-    <div class="card">
-      <h3>Avui</h3>
-      <p style="font-size:16px; font-weight:600; display:flex; align-items:center; gap:8px; margin:6px 0;">
-        ${icon(categoryIconFor(currentState.category), 20)}${categoryLabels[currentState.category]}
-      </p>
-      <p style="color:var(--color-text-muted); font-size:13px; display:flex; align-items:center; gap:6px;">
-        ${icon('flame', 16)}${targets.targetKcal} kcal · ${targets.proteinG}g proteïna
-      </p>
-      <p style="margin:10px 0 0; display:flex; align-items:center; gap:6px; font-weight:600; color:${alreadyDone ? 'var(--color-accent)' : 'var(--color-text-muted)'};">
-        ${alreadyDone ? `${icon('check', 18)}Sessió feta avui` : 'Quan acabis, marca-la com a feta al final de la sessió.'}
-      </p>
-    </div>
+    <section class="hero-card">
+      <div class="eyebrow">Avui · ${dateText}</div>
+      <div class="hero-title" style="display:flex; align-items:center; gap:10px;">${icon(categoryIconFor(currentState.category), 24)}${categoryLabels[currentState.category]}</div>
+      <div class="pill-row">
+        <span class="pill">${icon('flame', 14)}${targets.targetKcal} kcal</span>
+        <span class="pill">${targets.proteinG} g proteïna</span>
+        ${alreadyDone ? `<span class="pill pill-gold">${icon('check', 14)}Sessió feta</span>` : ''}
+      </div>
+      <p class="hero-sub" style="margin-bottom:0;">${alreadyDone ? 'Bona feina. Avui ja està.' : 'Quan acabis, marca-la com a feta al final de la sessió.'}</p>
+    </section>
   `;
 }
 

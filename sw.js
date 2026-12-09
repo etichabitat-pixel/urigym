@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urigym-shell-v9';
+const CACHE_NAME = 'urigym-shell-v10';
 // Exercise photos (wger.de) are kept across versions so they work offline
 // once seen.
 const IMAGE_CACHE = 'urigym-images-v1';
@@ -17,7 +17,6 @@ const APP_SHELL = [
   './js/data/workouts.js',
   './js/data/outdoor.js',
   './js/data/recovery.js',
-  './js/data/mealPlan.js',
   './js/data/foods.js',
   './js/data/poses.js',
   './js/data/progression.js',
@@ -25,12 +24,13 @@ const APP_SHELL = [
   './js/data/weightStats.js',
   './js/data/strengthStats.js',
   './js/data/coachPlan.js',
+  './js/data/recipes.js',
+  './js/data/menuPlanner.js',
   './js/features/coachMenu.js',
   './js/features/today.js',
   './js/features/start.js',
   './js/features/exerciseVisual.js',
   './js/features/diet.js',
-  './js/features/shoppingList.js',
   './js/features/exerciseLibrary.js',
   './js/features/progress.js',
   './js/features/backup.js',
