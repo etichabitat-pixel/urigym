@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urigym-shell-v5';
+const CACHE_NAME = 'urigym-shell-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/data/poses.js',
   './js/data/progression.js',
   './js/data/intensity.js',
+  './js/data/weightStats.js',
   './js/features/today.js',
   './js/features/start.js',
   './js/features/exerciseVisual.js',

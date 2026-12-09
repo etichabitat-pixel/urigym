@@ -325,3 +325,42 @@ body.start-active #screen {
   border: 1px solid var(--color-border); border-radius: 8px;
 }
 .plate-calc p { margin: 8px 0 0; }
+
+/* Progrés: pes i fitxa */
+.muted-note { font-size: 13px; color: var(--color-text-muted); margin: 8px 0 0; }
+.note-card { border-left: 4px solid var(--color-primary); font-size: 14px; }
+.note-card.warn { border-left-color: var(--color-danger); }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat-grid .card { text-align: center; margin-bottom: 0; padding: 14px 10px; }
+.stat-grid + .card { margin-top: 14px; }
+.stat-grid .stat-number { font-size: 26px; }
+.delta-down { color: #7fbf6a !important; }
+.delta-up { color: #e57373 !important; }
+.weigh-form { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 8px; align-items: end; }
+.weigh-form label, .sheet-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-muted); }
+.weigh-form input, .sheet-form input, .sheet-form select {
+  width: 100%; min-width: 0; padding: 10px 8px; font-size: 16px; min-height: 44px;
+  background: var(--color-surface-2); color: var(--color-text);
+  border: 1px solid #6b6155; border-radius: 8px; color-scheme: dark;
+}
+.weigh-form button { width: auto; min-height: 44px; padding: 10px 16px; }
+.sheet-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sheet-form .span-2 { grid-column: span 2; }
+.week-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.week-table th { font-size: 11px; text-transform: uppercase; color: var(--color-text-muted); text-align: right; padding: 4px; font-weight: 600; }
+.week-table td { text-align: right; padding: 8px 4px; border-top: 1px solid var(--color-border); }
+.week-table th:first-child, .week-table td:first-child { text-align: left; }
+.weigh-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-top: 1px solid var(--color-border); }
+.weigh-row span { flex: 1; font-size: 14px; color: var(--color-text-muted); }
+.icon-btn {
+  width: 44px; height: 44px; justify-content: center; padding: 0;
+  background: none; border: none; color: var(--color-text-muted); font-size: 16px;
+}
+.todo-list { margin: 0; padding-left: 18px; }
+.todo-list li { margin-bottom: 8px; line-height: 1.45; }
+.chart-grid { stroke: var(--color-border); stroke-width: 1; }
+.chart-label { font-size: 10px; fill: var(--color-text-muted); }
+.chart-legend { font-size: 12px; color: var(--color-text-muted); margin: 4px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.chart-legend .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-text-muted); display: inline-block; }
+.chart-legend .bar { width: 16px; height: 3px; background: var(--color-primary); display: inline-block; }
+.chart-legend .dash { width: 16px; border-top: 2px dashed var(--color-accent); display: inline-block; }

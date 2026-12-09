@@ -1,5 +1,5 @@
 import { getAll, put, get, putAllAtomic } from '../db.js';
-import { DEFAULT_PROFILE } from '../data/profile.js';
+import { presetProgressView } from './progress.js';
 import { icon } from '../data/icons.js';
 
 const STORES = ['profile', 'program', 'sessionLog', 'weightLog', 'exerciseWeights', 'setLog'];
@@ -96,18 +96,11 @@ export function showBackupPanel() {
 }
 
 async function renderPanelContent(panel, overlay) {
-  const profile = (await get('profile', 'main')) ?? DEFAULT_PROFILE;
 
   panel.innerHTML = `
     <h3>Dades personals</h3>
-    <label style="font-size:12px; color:var(--color-text-muted);">Edat</label>
-    <input type="number" id="profile-age" value="${profile.age}" style="width:100%; margin-bottom:8px;">
-    <label style="font-size:12px; color:var(--color-text-muted);">Alçada (cm)</label>
-    <input type="number" id="profile-height" value="${profile.heightCm}" style="width:100%; margin-bottom:8px;">
-    <label style="font-size:12px; color:var(--color-text-muted);">Pes (kg)</label>
-    <input type="number" step="0.1" id="profile-weight" value="${profile.weightKg}" style="width:100%; margin-bottom:8px;">
-    <button class="secondary" id="save-profile-btn" style="margin-bottom:8px; display:flex; align-items:center; justify-content:center; gap:6px;">${icon('check', 16)}Desar dades personals</button>
-    <p id="profile-status" style="font-size:13px; color:var(--color-accent);"></p>
+    <p style="font-size:13px; color:var(--color-text-muted);">Edat, alçada, pes, objectiu i fase són a la teva fitxa.</p>
+    <button class="secondary" id="open-sheet-btn" style="margin-bottom:8px; display:flex; align-items:center; justify-content:center; gap:6px;">Obrir la meva fitxa</button>
 
     <hr>
     <h3>Registrar un dia real</h3>
@@ -129,13 +122,10 @@ async function renderPanelContent(panel, overlay) {
     <button class="secondary" id="close-btn" style="display:flex; align-items:center; justify-content:center; gap:6px;">${icon('close', 16)}Tancar</button>
   `;
 
-  panel.querySelector('#save-profile-btn').addEventListener('click', async () => {
-    const age = parseInt(panel.querySelector('#profile-age').value, 10);
-    const heightCm = parseFloat(panel.querySelector('#profile-height').value);
-    const weightKg = parseFloat(panel.querySelector('#profile-weight').value);
-    if (!age || !heightCm || !weightKg) return;
-    await put('profile', { ...profile, age, heightCm, weightKg, updatedAt: new Date().toISOString() });
-    panel.querySelector('#profile-status').textContent = 'Desat. Els objectius de dieta es recalcularan tot sol.';
+  panel.querySelector('#open-sheet-btn').addEventListener('click', () => {
+    overlay.remove();
+    presetProgressView('sheet');
+    document.querySelector('.tab-btn[data-tab="progress"]').click();
   });
 
   panel.querySelector('#save-log-btn').addEventListener('click', async () => {

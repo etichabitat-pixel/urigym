@@ -98,3 +98,13 @@ export async function putAllAtomic(rowsByStore) {
     tx.onabort = () => reject(tx.error ?? new Error('Importació cancel·lada'));
   });
 }
+
+export async function del(storeName, key) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}

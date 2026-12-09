@@ -1,5 +1,5 @@
 import { getMealsForDay } from '../data/mealPlan.js';
-import { calculateTargets, DEFAULT_PROFILE } from '../data/profile.js';
+import { calculateTargets, getCurrentProfile } from '../data/profile.js';
 import { FOOD_GROUPS, MEAL_TEMPLATES, COOKING_TIPS } from '../data/foods.js';
 import { get } from '../db.js';
 import { renderShoppingList } from './shoppingList.js';
@@ -146,7 +146,7 @@ export async function renderDietScreen(container) {
     return;
   }
 
-  const profile = (await get('profile', 'main')) ?? DEFAULT_PROFILE;
+  const profile = await getCurrentProfile();
   const targets = calculateTargets(profile);
 
   const body = state.view === 'foods' ? foodsView() : examplesView();

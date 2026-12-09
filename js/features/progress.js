@@ -1,6 +1,15 @@
-import { getAll, put, get } from '../db.js';
-import { getProgramStatus, getExpectedSessionsForWeek } from '../data/program.js';
+import { getAll, put, get, del } from '../db.js';
+import { getProgramStatus, getExpectedSessionsForWeek, WEEKDAY_SCHEDULE } from '../data/program.js';
 import { icon } from '../data/icons.js';
+import { calculateTargets, getCurrentProfile, saveWeighIn, ACTIVITY_OPTIONS, PHASE_OPTIONS, phaseById } from '../data/profile.js';
+import { dailyWeights, weightSummary, weighInDue, bmi, daysBetween } from '../data/weightStats.js';
+
+// 'summary' | 'weight' | 'sheet'
+let view = 'summary';
+
+export function presetProgressView(v) {
+  view = v;
+}
 
 function isoDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -47,18 +56,32 @@ function getWeekStreak(rows, startDate, today = new Date()) {
   return streak;
 }
 
-function weightSparkline(entries) {
-  if (entries.length < 2) return '<p>Afegeix almenys 2 pesades per veure la gràfica.</p>';
-  const weights = entries.map((e) => e.weight);
-  const min = Math.min(...weights);
-  const max = Math.max(...weights);
-  const range = max - min || 1;
-  const points = entries.map((e, i) => {
-    const x = (i / (entries.length - 1)) * 280 + 10;
-    const y = 90 - ((e.weight - min) / range) * 80;
-    return `${x},${y}`;
-  }).join(' ');
-  return `<svg viewBox="0 0 300 100" width="100%"><polyline points="${points}" fill="none" stroke="#8a9a5b" stroke-width="3"/></svg>`;
+function fmt(n, digits = 1) {
+  return Number(n).toFixed(digits).replace('.', ',');
+}
+
+function signed(n, digits = 1) {
+  if (n === null || n === undefined) return '—';
+  const v = fmt(Math.abs(n), digits);
+  return n > 0 ? `+${v}` : n < 0 ? `−${v}` : v;
+}
+
+function shortDate(iso) {
+  const [, m, d] = iso.split('-');
+  return `${Number(d)}/${Number(m)}`;
+}
+
+function longDate(iso) {
+  const months = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
+  const [y, m, d] = iso.split('-').map(Number);
+  const mon = months[m - 1];
+  return `${d} ${/^[aeiouà]/.test(mon) ? "d'" : 'de '}${mon} de ${y}`;
+}
+
+// Losing weight is good here, so a drop is green and a rise is red.
+function deltaClass(n) {
+  if (n === null || n === undefined || Math.abs(n) < 0.05) return '';
+  return n < 0 ? 'delta-down' : 'delta-up';
 }
 
 function progressBar(current, total) {
@@ -66,16 +89,48 @@ function progressBar(current, total) {
   return `<div class="progress-bar"><div class="progress-bar-fill" style="width:${pct}%"></div></div>`;
 }
 
-export async function renderProgressScreen(container) {
+// SVG chart with real dates on the x axis: a dot per weigh-in, the weekly
+// average as a line and the goal as a dashed line.
+function weightChart(daily, weekly, goalKg) {
+  if (daily.length < 2) return '<p class="muted-note">Afegeix almenys 2 pesades per veure la gràfica.</p>';
+  const W = 320, H = 170, L = 34, R = 8, T = 10, B = 24;
+  const first = daily[0].date;
+  const span = Math.max(1, daysBetween(first, daily.at(-1).date));
+  const values = daily.map((e) => e.weight);
+  if (Number.isFinite(goalKg) && Math.abs(goalKg - values.at(-1)) <= 15) values.push(goalKg);
+  let min = Math.min(...values), max = Math.max(...values);
+  if (max - min < 2) { const mid = (max + min) / 2; min = mid - 1; max = mid + 1; }
+  min = Math.floor(min * 2) / 2; max = Math.ceil(max * 2) / 2;
+  const x = (iso) => L + (Math.min(span, Math.max(0, daysBetween(first, iso))) / span) * (W - L - R);
+  const y = (kg) => T + (1 - (kg - min) / (max - min)) * (H - T - B);
+  const mid = (wk) => { const d = new Date(wk + 'T00:00:00'); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const avgPts = weekly.map((w) => `${x(mid(w.weekStart)).toFixed(1)},${y(w.avg).toFixed(1)}`).join(' ');
+  const goalLine = values.includes(goalKg) && Number.isFinite(goalKg)
+    ? `<line x1="${L}" x2="${W - R}" y1="${y(goalKg)}" y2="${y(goalKg)}" style="stroke:var(--color-accent); stroke-dasharray:4 4; stroke-width:1.5"/>
+       <text x="${W - R}" y="${y(goalKg) - 4}" text-anchor="end" class="chart-label">objectiu ${fmt(goalKg)}</text>` : '';
+  return `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Gràfica del pes de ${shortDate(first)} a ${shortDate(daily.at(-1).date)}">
+      <line x1="${L}" x2="${W - R}" y1="${y(max)}" y2="${y(max)}" class="chart-grid"/>
+      <line x1="${L}" x2="${W - R}" y1="${y(min)}" y2="${y(min)}" class="chart-grid"/>
+      <text x="${L - 4}" y="${y(max) + 4}" text-anchor="end" class="chart-label">${fmt(max)}</text>
+      <text x="${L - 4}" y="${y(min) + 4}" text-anchor="end" class="chart-label">${fmt(min)}</text>
+      <text x="${L}" y="${H - 6}" class="chart-label">${shortDate(first)}</text>
+      <text x="${W - R}" y="${H - 6}" text-anchor="end" class="chart-label">${shortDate(daily.at(-1).date)}</text>
+      ${goalLine}
+      ${weekly.length > 1 ? `<polyline points="${avgPts}" fill="none" style="stroke:var(--color-primary); stroke-width:2.5"/>` : ''}
+      ${daily.map((e) => `<circle cx="${x(e.date).toFixed(1)}" cy="${y(e.weight).toFixed(1)}" r="3" style="fill:var(--color-text-muted)"/>`).join('')}
+    </svg>
+    <p class="chart-legend"><span class="dot"></span> pesada &nbsp; <span class="bar"></span> mitjana setmanal${goalLine ? ' &nbsp; <span class="dash"></span> objectiu' : ''}</p>
+  `;
+}
+
+async function summaryView() {
   const programRow = await get('program', 'main');
   const start = programRow ? new Date(programRow.startDate + 'T00:00:00') : new Date();
   const status = getProgramStatus(new Date(), start);
   const { doneThisWeek, expected, streak } = await getWeekCompletion(start);
-  const weightRows = (await getAll('weightLog')).sort((a, b) => a.date.localeCompare(b.date));
-
   const goalMet = doneThisWeek >= expected;
-  container.innerHTML = `
-    <h2>Progrés</h2>
+  return `
     <div class="stat-row">
       <div class="card">
         <div class="stat-number" style="display:flex; align-items:center; justify-content:center; gap:6px;">${goalMet ? icon('target', 22) : ''}${doneThisWeek}/${expected}</div>
@@ -92,21 +147,209 @@ export async function renderProgressScreen(container) {
       <h3 style="margin-top:16px;">Fase ${status.phase} — setmana ${status.week} de 12</h3>
       ${progressBar(status.week, 12)}
     </div>
+  `;
+}
+
+async function weightView() {
+  const profile = await getCurrentProfile();
+  const rows = await getAll('weightLog');
+  const daily = dailyWeights(rows);
+  const today = isoDate();
+  const sum = weightSummary(daily, profile.goalWeightKg, today);
+  const due = weighInDue(daily, today);
+
+  const alertHtml = !sum?.alert ? '' : sum.alert === 'fast'
+    ? `<div class="card note-card warn">Baixes més de l'1 % del pes cada setmana (${signed(sum.rate, 2)} kg/setm.). És massa ràpid: pots perdre múscul. Menja una mica més o comenta-ho amb el coach.</div>`
+    : `<div class="card note-card warn">Fa 3 setmanes que la mitjana no baixa. Revisa si compleixes la dieta 6 de 7 dies i les 10.000 passes, i comenta-ho amb el coach.</div>`;
+
+  const cards = !sum ? '' : `
+    <div class="stat-grid">
+      <div class="card"><div class="stat-number">${fmt(sum.current)}</div><div class="stat-label">kg ara (${shortDate(sum.currentDate)})</div></div>
+      <div class="card"><div class="stat-number ${deltaClass(sum.lastWeekDelta)}">${signed(sum.lastWeekDelta)}</div><div class="stat-label">kg vs setmana anterior</div></div>
+      <div class="card"><div class="stat-number ${deltaClass(sum.changeTotal)}">${signed(sum.changeTotal)}</div><div class="stat-label">kg des del ${shortDate(sum.startDate)}</div></div>
+      <div class="card"><div class="stat-number">${sum.toGoal === null ? '—' : sum.toGoal <= 0 ? '✓' : fmt(sum.toGoal)}</div><div class="stat-label">${sum.toGoal === null ? 'Sense objectiu' : sum.toGoal <= 0 ? 'Objectiu assolit' : 'kg per a l\'objectiu'}</div></div>
+    </div>
     <div class="card">
-      <h3>Pes corporal</h3>
-      ${weightSparkline(weightRows)}
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <input type="number" step="0.1" id="weight-input" placeholder="kg" style="flex:1;">
-        <button class="secondary" id="add-weight" style="display:flex; align-items:center; gap:6px;">${icon('plus', 16)}Afegir</button>
-      </div>
+      <p style="margin:0;"><strong>Ritme:</strong> ${sum.rate === null ? 'calen pesades de 2 setmanes com a mínim.' : `${signed(sum.rate, 2)} kg per setmana (mitjana de les últimes setmanes).`}</p>
+      ${sum.etaIso ? `<p style="margin:6px 0 0;">A aquest ritme arribaràs a ${fmt(profile.goalWeightKg)} kg cap al <strong>${longDate(sum.etaIso)}</strong>.</p>` : ''}
     </div>
   `;
 
-  container.querySelector('#add-weight').addEventListener('click', async () => {
-    const input = container.querySelector('#weight-input');
-    const weight = parseFloat(input.value);
-    if (!weight || weight <= 0) return;
-    await put('weightLog', { date: isoDate(), weight });
+  const weeks = sum ? [...sum.weekly].reverse().slice(0, 8) : [];
+  const table = weeks.length === 0 ? '' : `
+    <div class="card">
+      <h3>Per setmanes</h3>
+      <table class="week-table">
+        <thead><tr><th>Setmana</th><th>Dl</th><th>Dv</th><th>Mitjana</th><th>Canvi</th></tr></thead>
+        <tbody>
+          ${weeks.map((w) => `<tr>
+            <td>${shortDate(w.weekStart)}</td>
+            <td>${w.monday === null ? '—' : fmt(w.monday)}</td>
+            <td>${w.friday === null ? '—' : fmt(w.friday)}</td>
+            <td><strong>${fmt(w.avg)}</strong></td>
+            <td class="${deltaClass(w.delta)}">${signed(w.delta)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <p class="muted-note">El que compta és la mitjana: el pes d'un sol dia puja i baixa amb l'aigua i la sal.</p>
+    </div>
+  `;
+
+  const recent = [...daily].reverse().slice(0, 10);
+  return `
+    ${due ? `<div class="card note-card">Avui és ${due}: toca pesar-te, en dejú i després d'anar al lavabo.</div>` : ''}
+    <div class="card">
+      <h3>Nova pesada</h3>
+      <div class="weigh-form">
+        <label>Data<input type="date" id="weigh-date" value="${today}" max="${today}"></label>
+        <label>Kg<input type="number" inputmode="decimal" step="0.1" min="20" max="300" id="weight-input" placeholder="${sum ? fmt(sum.current) : 'kg'}"></label>
+        <button class="primary" id="add-weight">Desar</button>
+      </div>
+      <p class="muted-note">Pesa't dilluns i divendres. Si ja hi ha una pesada aquell dia, la substitueix.</p>
+    </div>
+    ${alertHtml}
+    ${cards}
+    ${sum ? `<div class="card"><h3>Evolució</h3>${weightChart(daily, sum.weekly, profile.goalWeightKg)}</div>` : '<div class="card"><p class="muted-note">Encara no hi ha cap pesada.</p></div>'}
+    ${table}
+    ${recent.length ? `
+      <div class="card">
+        <h3>Últimes pesades</h3>
+        ${recent.map((e) => `
+          <div class="weigh-row">
+            <span>${longDate(e.date)}</span>
+            <strong>${fmt(e.weight)} kg</strong>
+            <button type="button" class="icon-btn" data-del-weight="${e.date}" aria-label="Esborra la pesada del ${shortDate(e.date)}">✕</button>
+          </div>`).join('')}
+      </div>` : ''}
+  `;
+}
+
+function countSchedule(type) {
+  return Object.values(WEEKDAY_SCHEDULE).filter((t) => t === type).length;
+}
+
+async function sheetView() {
+  const p = await getCurrentProfile();
+  const t = calculateTargets(p);
+  const phase = phaseById(p.phase);
+  const b = bmi(p.weightKg, p.heightCm);
+  const daily = dailyWeights(await getAll('weightLog'));
+  const sum = weightSummary(daily, p.goalWeightKg, isoDate());
+  const healthyLow = fmt(p.weightKg * 0.005), healthyHigh = fmt(p.weightKg * 0.01);
+  const activity = ACTIVITY_OPTIONS.find((a) => a.value === p.activityMultiplier) ?? ACTIVITY_OPTIONS[1];
+  const gym = countSchedule('gym'), outdoor = countSchedule('outdoor');
+
+  return `
+    <div class="card">
+      <h3>Les teves dades</h3>
+      <div class="sheet-form">
+        <label>Edat<input type="number" inputmode="numeric" id="sheet-age" value="${p.age}" min="14" max="99"></label>
+        <label>Alçada (cm)<input type="number" inputmode="numeric" id="sheet-height" value="${p.heightCm}" min="120" max="230"></label>
+        <label>Pes objectiu (kg)<input type="number" inputmode="decimal" step="0.5" id="sheet-goal" value="${p.goalWeightKg ?? ''}" placeholder="p. ex. 72"></label>
+        <label>Activitat
+          <select id="sheet-activity">${ACTIVITY_OPTIONS.map((a) => `<option value="${a.value}" ${a.value === p.activityMultiplier ? 'selected' : ''}>${a.label}</option>`).join('')}</select>
+        </label>
+        <label class="span-2">Fase
+          <select id="sheet-phase">${PHASE_OPTIONS.map((o) => `<option value="${o.id}" ${o.id === phase.id ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+        </label>
+      </div>
+      <p class="muted-note">${activity.help}. ${phase.help}</p>
+      <p style="margin:8px 0 0;">Pes actual: <strong>${fmt(p.weightKg)} kg</strong> ${p.weightDate ? `(pesada del ${shortDate(p.weightDate)})` : '(encara no t\'has pesat: apunta-ho a la pestanya Pes)'}</p>
+      ${b ? `<p style="margin:4px 0 0;">IMC: <strong>${fmt(b.value)}</strong> (${b.band}). És orientatiu: no distingeix múscul de greix.</p>` : ''}
+      <button class="primary" id="save-sheet" style="margin-top:12px;">Desar la fitxa</button>
+      <p id="sheet-status" class="muted-note" aria-live="polite"></p>
+    </div>
+
+    <div class="card">
+      <h3>Què has de fer</h3>
+      <ul class="todo-list">
+        <li><strong>Menja unes ${t.targetKcal} kcal al dia.</strong> Gastes unes ${t.maintenanceKcal} kcal${phase.deficitKcal ? `; en menges ${phase.deficitKcal} menys per perdre greix` : ' i en menges les mateixes'}.</li>
+        <li><strong>${t.proteinG} g de proteïna al dia</strong> (1,9 g per kg de pes), repartida en els 3 àpats.</li>
+        <li>La resta: unes ${t.fatG} g de greix i ${t.carbsG} g d'hidrats.</li>
+        <li><strong>${gym} sessions de força i ${outdoor} d'aire lliure</strong> cada setmana (mínim el 95 %).</li>
+        <li><strong>10.000 passes cada dia</strong>; 15.000 els dies que fas un àpat lliure.</li>
+        <li><strong>Pesa't dilluns i divendres</strong>, en dejú. Fotos i mesures de cintura cada 2 setmanes, en divendres.</li>
+        ${phase.id === 'perdua' ? `<li>Ritme sa: baixar entre ${healthyLow} i ${healthyHigh} kg per setmana.</li>` : ''}
+      </ul>
+      <p class="muted-note">Els objectius es recalculen sols cada vegada que et peses.</p>
+    </div>
+
+    ${p.goalWeightKg ? `
+      <div class="card">
+        <h3>Previsió</h3>
+        ${!sum || sum.rate === null ? '<p style="margin:0;">Calen pesades de 2 setmanes com a mínim per calcular-la.</p>'
+          : sum.toGoal <= 0 ? `<p style="margin:0;">Ja has arribat a l'objectiu de ${fmt(p.goalWeightKg)} kg. Pots passar a recomposició.</p>`
+          : sum.etaIso ? `<p style="margin:0;">Et falten <strong>${fmt(sum.toGoal)} kg</strong>. Al ritme actual (${signed(sum.rate, 2)} kg/setmana) hi arribaràs cap al <strong>${longDate(sum.etaIso)}</strong>, d'aquí a unes ${sum.weeksToGoal} setmanes.</p>`
+          : `<p style="margin:0;">Et falten <strong>${fmt(sum.toGoal)} kg</strong>, però ara el pes no baixa. Revisa la dieta i les passes.</p>`}
+      </div>` : ''}
+  `;
+}
+
+export async function renderProgressScreen(container) {
+  const tabs = [
+    { id: 'summary', label: 'Resum' },
+    { id: 'weight', label: 'Pes' },
+    { id: 'sheet', label: 'La meva fitxa' },
+  ];
+  const body = view === 'weight' ? await weightView() : view === 'sheet' ? await sheetView() : await summaryView();
+  container.innerHTML = `
+    <h2>Progrés</h2>
+    <div class="segmented">
+      ${tabs.map((tb) => `<button data-progress-view="${tb.id}" class="${view === tb.id ? 'selected' : ''}">${tb.label}</button>`).join('')}
+    </div>
+    ${body}
+  `;
+
+  container.querySelectorAll('[data-progress-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      view = btn.dataset.progressView;
+      renderProgressScreen(container);
+    });
+  });
+
+  container.querySelector('#add-weight')?.addEventListener('click', async () => {
+    const weight = parseFloat(String(container.querySelector('#weight-input').value).replace(',', '.'));
+    const date = container.querySelector('#weigh-date').value || isoDate();
+    if (!Number.isFinite(weight) || weight < 20 || weight > 300) {
+      container.querySelector('#weight-input').focus();
+      return;
+    }
+    await saveWeighIn(date, weight);
     renderProgressScreen(container);
+  });
+
+  container.querySelectorAll('[data-del-weight]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const date = btn.dataset.delWeight;
+      if (!confirm(`Vols esborrar la pesada del ${shortDate(date)}?`)) return;
+      for (const r of (await getAll('weightLog')).filter((r) => r.date === date)) await del('weightLog', r.id);
+      renderProgressScreen(container);
+    });
+  });
+
+  container.querySelector('#save-sheet')?.addEventListener('click', async () => {
+    const num = (id) => parseFloat(String(container.querySelector(id).value).replace(',', '.'));
+    const age = Math.round(num('#sheet-age'));
+    const heightCm = num('#sheet-height');
+    const goal = num('#sheet-goal');
+    const status = container.querySelector('#sheet-status');
+    if (!(age >= 14 && age <= 99) || !(heightCm >= 120 && heightCm <= 230)) {
+      status.textContent = "Revisa l'edat i l'alçada.";
+      return;
+    }
+    // Store only real profile fields (weightDate/deficitKcal are derived).
+    const { weightDate, deficitKcal, ...current } = await getCurrentProfile();
+    await put('profile', {
+      ...current,
+      id: 'main',
+      age,
+      heightCm,
+      goalWeightKg: Number.isFinite(goal) && goal > 20 ? goal : null,
+      activityMultiplier: Number(container.querySelector('#sheet-activity').value),
+      phase: container.querySelector('#sheet-phase').value,
+      updatedAt: new Date().toISOString(),
+    });
+    await renderProgressScreen(container);
+    container.querySelector('#sheet-status').textContent = 'Fitxa desada. Els objectius de dieta ja estan actualitzats.';
   });
 }

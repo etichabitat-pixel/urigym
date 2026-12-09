@@ -10,7 +10,7 @@ import { EXERCISES } from '../data/exercises.js';
 import { FOOD_GROUPS } from '../data/foods.js';
 import { presetExerciseSearch } from './exerciseLibrary.js';
 import { presetFoodGroup } from './diet.js';
-import { calculateTargets, DEFAULT_PROFILE } from '../data/profile.js';
+import { calculateTargets, getCurrentProfile } from '../data/profile.js';
 import { setLoggerHtml, attachSetLoggerListeners } from './setLogger.js';
 import { startRestTimer } from './restTimer.js';
 import { INTENSITY_TECHNIQUES } from '../data/intensity.js';
@@ -380,7 +380,7 @@ function categoryIconFor(category) {
 }
 
 async function todaySummaryCardHtml(currentState, letter, alreadyDone) {
-  const profile = (await get('profile', 'main')) ?? DEFAULT_PROFILE;
+  const profile = await getCurrentProfile();
   const targets = calculateTargets(profile);
   const categoryLabels = {
     gym: `Gimnàs — Sessió ${letter}`,
