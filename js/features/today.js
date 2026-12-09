@@ -52,9 +52,21 @@ async function isTodayLogged() {
   return rows.some((r) => r.date === todayIso() && r.completed);
 }
 
+let marking = false;
+
+// One row per day: a double tap (or a second tap after changing category)
+// updates today's row instead of adding another one.
 async function markTodayDone(extra) {
-  await put('sessionLog', { date: todayIso(), completed: true, ...extra });
-  state.checked = new Set();
+  if (marking) return;
+  marking = true;
+  try {
+    const date = todayIso();
+    const existing = (await getAll('sessionLog')).find((r) => r.date === date);
+    await put('sessionLog', { ...(existing ? { id: existing.id } : {}), date, completed: true, ...extra });
+    state.checked = new Set();
+  } finally {
+    marking = false;
+  }
 }
 
 export function presetCategory(category) {
@@ -149,7 +161,9 @@ function altToggleHtml(ex, useAlt) {
 }
 
 async function renderExerciseDetail(ex, homeInfo, sets, reps, variant, useAlt) {
-  const logId = useAlt ? `${ex.id}__alt` : ex.id;
+  // Separate histories so loads don't mix: machine-busy alternative and home
+  // variants each get their own key (the library's weight only follows the gym one).
+  const logId = useAlt ? `${ex.id}__alt` : variant === 'gym' ? ex.id : `${ex.id}__casa`;
   return `
     <div class="card" style="margin-top:8px">
       ${variant === 'gym' ? altToggleHtml(ex, useAlt) : ''}

@@ -6,6 +6,15 @@ import { startRestTimer } from './restTimer.js';
 
 const RPE_OPTIONS = [6, 7, 8, 9, 10];
 
+// Values typed but not yet saved with ✓, so a re-render of the screen (opening
+// another exercise, the warm-up, the alternative…) doesn't wipe them.
+// Key: `${date}|${logId}|${setIndex}` → { weight, reps, rpe } as strings.
+const drafts = new Map();
+
+function draftKey(date, logId, setIndex) {
+  return `${date}|${logId}|${setIndex}`;
+}
+
 function todayIso() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -68,15 +77,18 @@ export async function setLoggerHtml(exerciseId, setCount, repsText) {
   const rows = [];
   for (let i = 0; i < setCount; i += 1) {
     const logged = todaySession?.sets.find((s) => s.setIndex === i);
-    const kg = logged ? logged.weight : prefillKg;
+    const draft = drafts.get(draftKey(today, exerciseId, i));
+    const kg = draft?.weight ?? (logged ? logged.weight : prefillKg);
+    const repsVal = draft?.reps ?? (logged ? logged.reps : '');
+    const rpeVal = draft?.rpe ?? (logged?.rpe != null ? String(logged.rpe) : '');
     rows.push(`
-      <div class="set-row${logged ? ' saved' : ''}" data-set-row="${i}">
+      <div class="set-row${logged && !draft ? ' saved' : ''}" data-set-row="${i}">
         <span class="set-num">${i + 1}</span>
         <input type="number" inputmode="decimal" step="0.5" min="0" data-set-field="weight" value="${kg === 0 || kg ? kg : ''}" placeholder="kg" aria-label="Sèrie ${i + 1}, kg">
-        <input type="number" inputmode="numeric" step="1" min="0" data-set-field="reps" value="${logged ? logged.reps : ''}" placeholder="${range ? range.max : ''}" aria-label="Sèrie ${i + 1}, ${unitLabel(range)}">
+        <input type="number" inputmode="numeric" step="1" min="0" data-set-field="reps" value="${repsVal}" placeholder="${range ? range.max : ''}" aria-label="Sèrie ${i + 1}, ${unitLabel(range)}">
         <select data-set-field="rpe" aria-label="Sèrie ${i + 1}, esforç RPE">
           <option value="">RPE</option>
-          ${RPE_OPTIONS.map((r) => `<option value="${r}" ${logged?.rpe === r ? 'selected' : ''}>${r}</option>`).join('')}
+          ${RPE_OPTIONS.map((r) => `<option value="${r}" ${rpeVal === String(r) ? 'selected' : ''}>${r}</option>`).join('')}
         </select>
         <button type="button" class="set-save" data-set-save="${i}" aria-label="Desa la sèrie ${i + 1}">✓</button>
       </div>
@@ -132,14 +144,29 @@ export function attachSetLoggerListeners(container) {
         // Keep the single "weight I use" field of the exercise library in sync.
         await put('exerciseWeights', { exerciseId, weight, updatedAt: new Date().toISOString() });
       }
+      drafts.delete(draftKey(date, exerciseId, setIndex));
       row.classList.add('saved');
       // Carry the load to the next empty set so only reps need typing.
       const next = logger.querySelector(`[data-set-row="${setIndex + 1}"]`);
       if (next && !next.classList.contains('saved') && Number.isFinite(weight)) {
-        next.querySelector('[data-set-field="weight"]').value = weight;
+        const nextKg = next.querySelector('[data-set-field="weight"]');
+        nextKg.value = weight;
+        nextKg.dispatchEvent(new Event('input'));
       }
       startRestTimer(restSecondsFor(parseRepRange(logger.dataset.repsText)));
     });
+  });
+  // Remember unsaved values; editing a saved set marks it unsaved again.
+  container.querySelectorAll('[data-set-logger] [data-set-field]').forEach((inp) => {
+    const save = () => {
+      const row = inp.closest('[data-set-row]');
+      const logId = inp.closest('[data-set-logger]').dataset.setLogger;
+      const val = (name) => row.querySelector(`[data-set-field="${name}"]`).value;
+      drafts.set(draftKey(todayIso(), logId, Number(row.dataset.setRow)), { weight: val('weight'), reps: val('reps'), rpe: val('rpe') });
+      row.classList.remove('saved');
+    };
+    inp.addEventListener('input', save);
+    inp.addEventListener('change', save);
   });
   // Plate calculator follows whichever kg box was touched last.
   container.querySelectorAll('[data-set-logger]').forEach((logger) => {

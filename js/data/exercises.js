@@ -188,10 +188,10 @@ export const EXERCISES = [
     ],
     homeShort: { name: 'Remada invertida sota una taula resistent', notes: "Estirat sota una taula ferma, agafa'n la vora i estira't cap amunt." },
     homeFull: {
-    gymAlt: { name: 'Rem alt a la politja', notes: 'Agafada oberta; porta la barra cap al pit inclinant-te una mica enrere.' },
       name: 'Progressió cap a la dominada (mètode NachoGST, 3 fases)',
       notes: '1) Remo horitzontal + activació escapular en suspensió, 6-8 reps amb tècnica neta. 2) Dominades amb peus a terra, progressant de cames doblegades a esteses i finalment elevades a un banc. 3) Dominades assistides amb banda elàstica, reduint l\'assistència a mesura que guanyes força. Font: nachogst.com.',
     },
+    gymAlt: { name: 'Dominada assistida a màquina', notes: "Agafada una mica més ampla que les espatlles; tria l'assistència que et deixi fer les repeticions i baixa controlant." },
   },
   {
     id: 'inclineDbPress',

@@ -22,7 +22,8 @@ function stripTime(date) {
 
 function diffDays(date, startDate) {
   const ms = stripTime(date) - stripTime(startDate);
-  return Math.max(0, Math.floor(ms / 86400000));
+  // round, not floor: a day across a DST change is 23 h or 25 h long.
+  return Math.max(0, Math.round(ms / 86400000));
 }
 
 function mondayOf(date) {

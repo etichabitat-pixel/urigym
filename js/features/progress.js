@@ -20,7 +20,9 @@ async function getWeekCompletion(startDate) {
   const today = new Date();
   const weekStart = isoDate(startOfWeekDate(today));
   const expected = getExpectedSessionsForWeek(today, startDate);
-  const doneThisWeek = rows.filter((r) => r.date >= weekStart && r.completed).length;
+  const todayIsoStr = isoDate(today);
+  // Count distinct days, not rows: duplicates (double tap, merged backups) count once.
+  const doneThisWeek = new Set(rows.filter((r) => r.completed && r.date >= weekStart && r.date <= todayIsoStr).map((r) => r.date)).size;
   const streak = getWeekStreak(rows, startDate, today);
   return { doneThisWeek, expected, streak };
 }

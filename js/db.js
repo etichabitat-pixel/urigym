@@ -80,3 +80,21 @@ export async function getAllByIndex(storeName, indexName, value) {
     req.onerror = () => reject(req.error);
   });
 }
+
+// Writes rows to several stores in ONE transaction: either all rows are
+// stored or, if any put fails, none are. `rowsByStore` = { storeName: [rows] }.
+export async function putAllAtomic(rowsByStore) {
+  const db = await openDb();
+  const names = Object.keys(rowsByStore);
+  if (names.length === 0) return;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, 'readwrite');
+    for (const name of names) {
+      const store = tx.objectStore(name);
+      for (const row of rowsByStore[name]) store.put(row);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Importació cancel·lada'));
+  });
+}

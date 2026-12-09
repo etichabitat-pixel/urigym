@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urigym-shell-v4';
+const CACHE_NAME = 'urigym-shell-v5';
 const APP_SHELL = [
   './',
   './index.html',
